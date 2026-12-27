@@ -5,7 +5,7 @@ const cat=a=>CAT[a?.cat]||CAT.inne, sign=a=>cat(a)[1];
 const nf=d=>new Intl.NumberFormat('pl-PL',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:'always'});
 const n2=nf(2),n0=nf(0),n1=nf(1);
 let hush=false;try{hush=localStorage.getItem('mm-hush')==='1'}catch{}
-const zl=v=>hush?'••• zł':n2.format(v)+' zł', zl0=v=>hush?'••• zł':n0.format(Math.round(v))+' zł';
+const zl=v=>hush?'••• zł':n2.format(v)+' zł', zl0=v=>hush?'••• zł':n0.format(Math.round(v)||0)+' zł';
 const sg=(v,f=zl)=>(v>0?'+':v<0?'−':'')+f(Math.abs(v)), pct=(a,b)=>b>0?` (${sg((a-b)/b*100,x=>n1.format(x)+'%')})`:'';
 const cls=v=>v>0?'up':v<0?'down':'';
 const num=s=>{s=String(s).replace(/[\s\u00a0\u202f]|zł/g,'').replace('−','-');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return /^-?\d+(\.\d+)?$/.test(s)?Math.round(+s*100)/100:NaN};
@@ -341,7 +341,7 @@ function toTx(P,c,flip){
 const txId=x=>x.d+'|'+x.a+'|'+x.t+'|'+x.n;
 
 /* dane i obliczenia */
-let packs=null,demo=null,drules={},rules={},per=null,cut=20,Q=[],I=null,T=null,shown=40,all=[];
+let packs=null,demo=null,drules={},rules={},per=null,rng=null,cut=20,Q=[],I=null,T=null,shown=40,all=[];
 const mName=new Intl.DateTimeFormat('pl-PL',{month:'long',year:'numeric'}),mShort=new Intl.DateTimeFormat('pl-PL',{month:'short'}),mD=m=>D(m+'-01');
 const rkey=x=>(x.a>0?'+':'')+x.m;
 function derive(){
@@ -356,24 +356,30 @@ function derive(){
 const isOut=x=>SC[x.cat][1], sumOut=l=>-l.reduce((t,x)=>t+(isOut(x)?x.a:0),0), group=(l,f)=>{const o={};for(const x of l)(o[f(x)]??=[]).push(x);return o};
 const bars=(l,mx,attr='')=>l.map(([k,t,v,s])=>`<${attr?'button class="sb" '+attr+'="'+esc(k)+'"':'div'}><span class="t"><span>${esc(t)}</span><b>${zl0(v)}</b></span><span class="track"><i style="width:${Math.max(0,v)/mx*100}%;background:var(--stroke)"></i></span>${s?`<small>${s}</small>`:''}</${attr?'button':'div'}>`).join('');
 
+// zakres dat: wybrane dni, a do średniej liczba miesięcy, z których naprawdę są dane
+const mEnd=m=>{const[y,n]=m.split('-').map(Number);return iso(new Date(y,n,0))},inPer=x=>per==='avg'||(per==='rng'?x.d>=rng.a&&x.d<=rng.b:x.mo===per);
+const rngOf=(k,ms)=>{const l=ms.at(-1),y=l.slice(0,4),f=k==='y'?ms.find(m=>m.startsWith(y)):k==='all'?ms[0]:ms.at(-k)||ms[0];return{a:f+'-01',b:mEnd(l)}};
+function months(a,b){let t=0;for(let m=a.slice(0,7);m<=b.slice(0,7);){const e=mEnd(m),s=m+'-01';t+=(days(a>s?a:s,b<e?b:e)+1)/+e.slice(8);const[y,n]=m.split('-').map(Number);m=iso(new Date(y,n,1)).slice(0,7)}return t}
 function spend(){
   if(tab!=='wydatki')return;
   $('title').textContent='Wydatki';$('sempty').hidden=!packs||all.length>0;$('sp').hidden=!all.length;$('sbody').hidden=!all.length;
   $('spwait').hidden=!!packs;$('demob').hidden=!demo;if(!all.length)return;
   const ms=[...new Set(all.map(x=>x.mo))].sort(),bm=group(all,x=>x.mo),now=iso(new Date()).slice(0,7),firstDay=all.at(-1).d;
   const full=ms.filter(m=>m!==now&&!(m===firstDay.slice(0,7)&&+firstDay.slice(8)>5));
-  if(per!=='avg'&&!ms.includes(per))per=full.at(-1)||ms.at(-1);
-  const base=(per==='avg'?(full.length?full:ms):full.filter(m=>m!==per)),avg=(f,l=base)=>l.length?l.reduce((t,m)=>t+f(bm[m]),0)/l.length:null;
+  if(per==='rng'){rng||=rngOf(3,ms);bm.rng=all.filter(inPer)}else if(per!=='avg'&&!ms.includes(per))per=full.at(-1)||ms.at(-1);
+  const R=per==='rng',lo=+firstDay.slice(8)>5?firstDay:ms[0]+'-01',hi=ms.at(-1)===now?iso(new Date()):mEnd(ms.at(-1)),ra=R&&rng.a>lo?rng.a:lo,rb=R&&rng.b<hi?rng.b:hi,rm=R&&ra<=rb?months(ra,rb):0;
+  const base=(per==='avg'?(full.length?full:ms):R?[]:full.filter(m=>m!==per)),avg=(f,l=base)=>l.length?l.reduce((t,m)=>t+f(bm[m]),0)/l.length:null;
   const val=f=>per==='avg'?avg(f):f(bm[per]),of=c=>l=>-l.reduce((t,x)=>t+(x.cat===c?x.a:0),0);
   const cur=per==='avg'?base.flatMap(m=>bm[m]):bm[per],div=per==='avg'?base.length:1,out=val(sumOut),A=per==='avg'?null:avg(sumOut),inc=val(l=>-of('wplywy')(l));
-  $('spnum').innerHTML=(hush?'•••••':n0.format(Math.round(out)))+' <small>zł</small>';
-  $('spsub').textContent=per==='avg'?`średnio wydajesz na miesiąc`:`wydane, ${mName.format(mD(per))}`;
-  $('spcmp').textContent=per==='avg'?`Policzone z ${base.length} ${base.length===1?'miesiąca':'miesięcy'}.`:per===now?'Ten miesiąc jeszcze trwa.':A==null?'Dodaj wyciągi z innych miesięcy, a zobaczysz porównanie.':Math.abs(out-A)<1?'Tyle co zwykle.':`O ${zl0(Math.abs(out-A))} ${out>A?'więcej':'mniej'} niż średnio w innych miesiącach.`;
+  $('spnum').innerHTML=(hush?'•••••':n0.format(Math.round(out)||0))+' <small>zł</small>';
+  $('spsub').textContent=per==='avg'?`średnio wydajesz na miesiąc`:R?`wydane, ${day(rng.a)} – ${day(rng.b)}`:`wydane, ${mName.format(mD(per))}`;
+  $('spcmp').textContent=R?(!bm.rng.length?'W tych dniach nie ma transakcji.':rm>=1.5?`Średnio ${zl0(out/rm)} na miesiąc.`:'')+(bm.rng.length&&(rng.a<lo||rng.b>hi)?` Wczytane dane są od ${day(lo)} do ${day(hi)}.`:''):per==='avg'?`Policzone z ${base.length} ${base.length===1?'miesiąca':'miesięcy'}.`:per===now?'Ten miesiąc jeszcze trwa.':A==null?'Dodaj wyciągi z innych miesięcy, a zobaczysz porównanie.':Math.abs(out-A)<1?'Tyle co zwykle.':`O ${zl0(Math.abs(out-A))} ${out>A?'więcej':'mniej'} niż średnio w innych miesiącach.`;
   const accs=new Set(all.map(x=>x.acct)),gap=base.some(m=>new Set(bm[m].map(x=>x.acct)).size<accs.size)||per!=='avg'&&new Set(bm[per].map(x=>x.acct)).size<accs.size;
   if(gap&&base.length)$('spcmp').textContent+=' Uwaga: nie każdy miesiąc ma wyciągi ze wszystkich kont, więc porównanie jest niepełne.';
   const cm=ms.slice(-12),tot=cm.map(m=>sumOut(bm[m])),mx=Math.max(...tot,1);
-  $('mchart').innerHTML=cm.map((m,i)=>`<button data-m="${m}" aria-pressed="${m===per}" aria-label="${mName.format(mD(m))}: ${zl0(tot[i])}"><b>${hush?'':nf(1).format(tot[i]/1e3)+'k'}</b><i style="height:${Math.max(0,tot[i])/mx*100}%"></i><span>${mShort.format(mD(m))}</span></button>`).join('');
-  $('per').innerHTML=`<option value="avg">Średnio na miesiąc</option>`+[...ms].reverse().map(m=>`<option value="${m}">${mName.format(mD(m))}</option>`).join('');$('per').value=per;
+  $('mchart').innerHTML=cm.map((m,i)=>`<button data-m="${m}" aria-pressed="${R?m+'-01'<=rng.b&&mEnd(m)>=rng.a:m===per}" aria-label="${mName.format(mD(m))}: ${zl0(tot[i])}"><b>${hush?'':nf(1).format(tot[i]/1e3)+'k'}</b><i style="height:${Math.max(0,tot[i])/mx*100}%"></i><span>${mShort.format(mD(m))}</span></button>`).join('');
+  $('per').innerHTML=`<option value="avg">Średnio na miesiąc</option><option value="rng">Zakres dat</option>`+[...ms].reverse().map(m=>`<option value="${m}">${mName.format(mD(m))}</option>`).join('');$('per').value=per;$('rngw').hidden=!R;
+  if(R){$('rfrom').value=rng.a;$('rto').value=rng.b;const qs=[['3','3 mies.'],['6','6 mies.'],['y','Rok '+ms.at(-1).slice(0,4)],['all','Wszystko']];press('rngq',qs,qs.find(([k])=>{const z=rngOf(k,ms);return z.a===rng.a&&z.b===rng.b})?.[0])}
   const sav=val(of('oszcz'));
   $('sflow').innerHTML=[['Wpływy',inc],['Wydatki',out],['Zostaje',inc-out]].map(([t,v])=>`<div><h3>${t}</h3><p class="num ${t==='Zostaje'?cls(Math.round(v)):''}" style="font-size:clamp(20px,4.5vw,40px)">${zl0(v)}</p></div>`).join('');
   $('sflown').textContent=Math.abs(sav)>=1?`W tym ${zl0(sav)} odłożone na oszczędności i inwestycje. Przelewy między własnymi kontami nie są liczone.`:'Przelewy między własnymi kontami i na oszczędności nie są liczone jako wydatki.';
@@ -382,10 +388,10 @@ function spend(){
   $('scats').innerHTML=bars(ks.map(([k,t,v,a])=>[k,t,v,`${n0.format(out>0?v/out*100:0)}% wydatków`+(per!=='avg'&&per!==now&&a!=null&&Math.abs(v-a)>=20?`, <span class="${v>a?'down':'up'}">${sg(v-a,zl0)} względem średniej</span>`:'')]),kx,'data-c')||'<p class="mut">W tym okresie nie ma wydatków.</p>';
   const mg=Object.entries(group(cur.filter(isOut),x=>x.m)).map(([m,l])=>[m,m,-l.reduce((t,x)=>t+x.a,0)/div,l.length]).filter(x=>x[2]>=1).sort((a,b)=>b[2]-a[2]).slice(0,10),gx=Math.max(...mg.map(m=>m[2]),1);
   $('smer').innerHTML=bars(mg.map(([k,t,v,n])=>[k,t,v,per==='avg'?`${n} ${plural(n,'płatność','płatności','płatności')} w całym okresie`:`${n} ${plural(n,'płatność','płatności','płatności')}`]),gx);
-  tips(ks,cur,div,bm,full.length?full:ms,now);list();files();
+  tips(ks,cur,R?Math.max(1,rm):div,bm,full.length?full:ms,now);list();files();
 }
 function tips(ks,cur,div,bm,mon,now){
-  const L=[],yr=v=>`${zl0(v*12)} rocznie`;
+  const L=[],yr=v=>`${zl0(v*12)} rocznie`+(per==='rng'?' (obok średnia na miesiąc)':'');
   if(per!=='avg'&&per!==now)for(const[k,t,v,a]of ks)if(a>=20&&k!=='nieznane'&&v>a*1.15&&v-a>50)L.push([v-a,`${t}: więcej niż zwykle`,`Zwykle ${zl0(a)}, teraz ${zl0(v)}.`]);
   L.sort((a,b)=>b[0]-a[0]).splice(3);
   const pay=cur.filter(x=>isOut(x)&&x.a<0),sub=pay.filter(x=>x.cat==='abonamenty'),st=-sub.reduce((t,x)=>t+x.a,0)/div;
@@ -401,8 +407,8 @@ function tips(ks,cur,div,bm,mon,now){
 function list(){
   const q=norm($('sq').value.trim()),f=$('sfc').value,opts=`<option value="">Wszystkie kategorie</option>`+Object.entries(SC).map(([k,c])=>`<option value="${k}">${c[0]}</option>`).join('');
   if(!$('sfc').options.length)$('sfc').innerHTML=opts;
-  const l=all.filter(x=>(per==='avg'||x.mo===per)&&(!f||x.cat===f)&&(!q||norm(x.m+' '+x.t).includes(q)));
-  const un=all.filter(x=>x.cat==='nieznane'&&(per==='avg'||x.mo===per)).length;
+  const l=all.filter(x=>inPer(x)&&(!f||x.cat===f)&&(!q||norm(x.m+' '+x.t).includes(q)));
+  const un=all.filter(x=>x.cat==='nieznane'&&inPer(x)).length;
   $('sun').hidden=!un||f==='nieznane';$('sun').textContent=`${un} ${plural(un,'płatność','płatności','płatności')} bez kategorii. Przypisz je`;
   $('stx').innerHTML=l.slice(0,shown).map(x=>`<li><button class="acr" style="grid-template-columns:minmax(0,1fr) auto" data-t="${esc(x.p+'~'+txId(x))}"><span class="n">${esc(x.m)}<small>${day(x.d)}, ${SC[x.cat][0]}</small></span><span class="v ${x.a>0?'up':''}">${sg(x.a)}</span></button></li>`).join('')||'<li class="mut">Nic nie znaleziono.</li>';
   $('smore').hidden=l.length<=shown;$('smore').textContent=`Pokaż więcej (${l.length-shown})`;
@@ -500,7 +506,8 @@ async function delAcct(b){
 for(const b of['simp','simp2'])$(b).onclick=()=>$('sfile').click();
 $('sfile').onchange=e=>pick([...e.target.files]);$('if').onsubmit=saveImp;$('iskip').onclick=next;$('id').addEventListener('cancel',()=>{Q=[]});
 for(const i of['iacc','icd','ica','ict','iflip'])$(i).onchange=prev;
-$('per').onchange=e=>{per=e.target.value;shown=40;spend()};$('mchart').onclick=e=>{const m=e.target.closest('button')?.dataset.m;if(m){per=m;shown=40;spend()}};
+$('per').onchange=e=>{per=e.target.value;shown=40;spend()};for(const i of['rfrom','rto'])$(i).onchange=()=>{const a=$('rfrom').value||rng.a,b=$('rto').value||rng.b;rng=a<=b?{a,b}:i==='rfrom'?{a,b:a}:{a:b,b};shown=40;spend()};
+$('rngq').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k){rng=rngOf(k,[...new Set(all.map(x=>x.mo))].sort());shown=40;spend()}};$('mchart').onclick=e=>{const m=e.target.closest('button')?.dataset.m;if(m){per=m;shown=40;spend()}};
 $('scut').onclick=e=>{if(e.target.dataset.k){cut=+e.target.dataset.k;spend()}};
 $('scats').onclick=e=>{const c=e.target.closest('[data-c]')?.dataset.c;if(c){$('sfc').value=c;$('sq').value='';shown=40;list();$('stxh').scrollIntoView({block:'start'})}};
 $('sun').onclick=()=>{$('sfc').value='nieznane';shown=40;list()};
