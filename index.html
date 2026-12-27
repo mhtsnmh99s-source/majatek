@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Majątek"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" id="tc" content="#262624">
+<link rel="apple-touch-icon" href="ikona-180.png"><link rel="icon" href="ikona-192.png"><link rel="manifest" href="manifest.webmanifest">
+<title>Mój majątek</title>
+<link rel="stylesheet" href="app.css"></head><body>
+
+<header class="band hero">
+  <div class="row"><h1 id="title">Mój majątek</h1><button class="main" id="add" disabled>Dodaj stan kont</button><button class="main" id="simp" hidden>Importuj plik</button><input type="file" id="sfile" multiple accept=".csv,.txt,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/comma-separated-values,text/plain,application/vnd.ms-excel" hidden aria-label="Pliki z banku"><a href="#ustawienia" id="gear" aria-label="Ustawienia"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.800"/><circle cx="8" cy="17" r="2.800"/></svg></a></div>
+  <div id="wait"><p class="big" id="waitbig" style="white-space:normal;font-size:40px">Wczytuję dane…</p><p id="waittxt"></p></div>
+  <div id="top" hidden>
+    <div class="nw"><p class="big" id="net"></p><button type="button" id="eye"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="slash" d="M4 3l16 18"/></svg></button></div><p class="delta" id="delta"></p><p class="mut" id="fresh"></p>
+    <div class="seg" id="what" role="group" aria-label="Co pokazać na wykresie" style="margin-top:18px"></div>
+    <div class="plot" id="plot"><svg role="img" aria-label="Wykres zmian w czasie"></svg><div class="tip" hidden></div></div>
+    <div class="seg" id="range" role="group" aria-label="Okres"></div>
+  </div>
+  <p id="spwait" hidden style="padding-top:20px">Wczytuję wydatki…</p>
+  <div id="sp" hidden>
+    <div id="demob" hidden><p><b>To jest przykład.</b> Dane są zmyślone i nic się nie zapisuje.</p><button type="button" id="demox">Zakończ przykład</button></div>
+    <p class="big" id="spnum"></p><p class="delta" id="spsub"></p><p class="mut" id="spcmp"></p>
+    <div class="mch" id="mchart" role="group" aria-label="Wydatki w kolejnych miesiącach"></div>
+    <label style="max-width:340px">Okres<select id="per" style="background:var(--hero)"></select></label>
+  </div>
+  <div id="sempty" hidden>
+    <p class="big" style="font-size:clamp(32px,7vw,56px);white-space:normal;letter-spacing:-.03em">Zobacz, na co idą pieniądze</p>
+    <ol><li>W aplikacji lub na stronie banku otwórz historię konta i wyeksportuj ją do pliku Excel lub CSV.</li><li>Zapisz plik w telefonie, w aplikacji Pliki.</li><li>Wybierz go tutaj. Możesz wskazać kilka plików naraz, z różnych banków.</li></ol>
+    <div class="row" style="justify-content:flex-start;gap:12px"><button class="main" id="simp2">Wybierz pliki</button><button type="button" class="txt" id="demo">Zobacz przykład</button></div>
+    <p class="mut" style="margin-top:16px">Zapisuję datę, kwotę i opis. Numery kont i kart usuwam przed zapisem. Dane zostają w telefonie.</p>
+  </div>
+</header>
+
+<main id="main" hidden>
+<div data-tab="pulpit">
+<section class="band" id="remindw" hidden><div id="remind"><p id="remindt"></p><a href="#ustawienia" style="color:inherit;font-weight:600;padding:10px 0">Zrób kopię</a></div></section>
+<section class="band"><div class="two" id="ad2"></div></section>
+<section class="band"><h2>Zmiana miesiąc po miesiącu</h2><div class="seg" id="styr" role="group" aria-label="Rok lub okres"></div><p id="stsum"></p><div class="stp" id="steps" role="group" aria-label="Zmiana w kolejnych miesiącach"></div><p id="stinfo" aria-live="polite"></p></section>
+</div>
+<section class="band" data-tab="zmiany">
+  <h2>Porównaj okresy</h2>
+  <div class="cols">
+    <div style="display:grid;gap:16px;align-content:start"><div class="seg" id="cmpq" role="group" aria-label="Szybki wybór okresu"></div><div class="two" style="gap:12px"><label>Od<select id="cmp"></select></label><label>Do<select id="cmpto"></select></label></div>
+      <div><p class="num" id="cmpnum"></p><p class="mut" id="cmptxt"></p></div></div>
+    <div><h3 style="margin-bottom:12px" id="cmph">Co się zmieniło</h3><ul class="list" id="cmplist"></ul></div>
+  </div>
+</section>
+<div data-tab="ustawienia">
+<section class="band"><div class="set"><h2>Wygląd</h2>
+  <h3>Tryb</h3><div class="seg" id="modes" role="group" aria-label="Tryb jasny lub ciemny"></div>
+  <h3>Kolorystyka</h3><div id="skins" role="group" aria-label="Kolorystyka"></div></div></section>
+<section class="band"><div class="set"><h2>Prywatność</h2><h3>Ukryj kwoty</h3><label class="chk"><input type="checkbox" id="hushc">Pokazuj kropki zamiast kwot</label><p class="mut">Przydatne, gdy ktoś patrzy na ekran. Szybciej włączysz to ikoną oka na Pulpicie. Przy wpisywaniu stanu kont kwoty są widoczne.</p><h3>Blokada PIN-em</h3><p id="lockinfo"></p>
+  <div class="row"><button class="main" id="lockset"></button><button type="button" class="txt" id="lockoff">Wyłącz blokadę</button></div>
+  <div id="waitw" style="display:grid;gap:10px;justify-items:start"><h3>Blokuj po wyjściu z aplikacji</h3><div class="seg" id="waits" role="group" aria-label="Kiedy blokować"></div></div>
+  <p class="mut">PIN zasłania dane przed kimś, kto weźmie do ręki Twój telefon. Po 5 pomyłkach trzeba poczekać, za każdym razem dłużej.</p>
+  <div id="facew" style="display:grid;gap:10px;justify-items:start"><h3>Face ID</h3><p id="faceinfo"></p><button type="button" id="faceset"></button></div></div></section>
+<section class="band"><div class="set"><h2>Kopia zapasowa</h2>
+  <p>Jeden plik ze wszystkim: konta, stany, wydatki, warunki promocji ze zdjęciami i wygląd. Bez PIN-u.</p>
+  <div class="row"><button class="main" id="bexp">Eksportuj dane</button><button id="bimp">Importuj kopię</button><input type="file" id="bfile" accept=".json,application/json" hidden aria-label="Plik z kopią zapasową"></div>
+  <p id="bmsg" role="status" hidden></p><p class="mut" id="blast"></p>
+  <p class="mut">Przy eksporcie możesz zaszyfrować plik hasłem. Warto to zrobić, bo są w nim wszystkie Twoje finanse.</p>
+  <h3>Zmieniasz telefon?</h3><p>Zrób tu eksport i zapisz plik w iCloud Drive. Na nowym telefonie otwórz tę samą stronę, dodaj ją do ekranu początkowego i wybierz „Importuj kopię”.</p>
+  <p><b>Dane są tylko w tym telefonie.</b> Usunięcie ikony aplikacji, zgubienie lub awaria telefonu kasuje je na zawsze, więc rób kopię co miesiąc.</p></div></section>
+<section class="band"><div class="set"><h2>Usuń wszystkie dane</h2><p>Kasuje z telefonu konta, stany, wydatki, notatki, zdjęcia i PIN. Nie da się tego cofnąć.</p><button type="button" id="wipe">Usuń wszystkie dane</button></div></section>
+</div>
+<div data-tab="struktura">
+<section class="band"><h2>Z czego się składa</h2><p class="mut" id="strinfo"></p>
+  <div class="stack" id="stack" aria-hidden="true"></div><ul class="list" id="cats"></ul></section>
+<section class="band" id="timebox"><h2>Jak zmieniały się aktywa</h2><div class="key" id="tkey"></div><div class="when" id="time"></div></section>
+</div>
+<section class="band" data-tab="konta">
+  <div class="row"><h2>Konta</h2><button id="addacc">Dodaj konto</button></div>
+  <p class="mut">Dotknij konta, aby zobaczyć jego wykres.</p>
+  <div class="cols" id="accs" style="margin-top:0"></div>
+</section>
+<section class="band" data-tab="historia">
+  <div class="row"><h2>Historia</h2><button id="copy">Kopiuj jako CSV</button></div>
+  <ul class="list" id="hist" style="margin-top:12px"></ul>
+</section>
+<div data-tab="wydatki"><div id="sbody" hidden>
+<section class="band"><div class="three" id="sflow"></div><p class="mut" id="sflown" style="margin-top:12px"></p></section>
+<section class="band"><h2>Na co idą pieniądze</h2><p class="mut">Dotknij kategorii, aby zobaczyć jej płatności.</p><div class="bars" id="scats" style="margin-top:20px"></div></section>
+<section class="band"><h2>Gdzie można zaoszczędzić</h2>
+  <div class="cols"><div><ul class="list" id="stips"></ul></div>
+  <div><h3>Gdybyś wydawał mniej o</h3><div class="seg" id="scut" role="group" aria-label="O ile mniej" style="margin:8px 0 14px"></div><p class="num up" id="scutn"></p><p class="mut" id="scutt"></p><div class="bars" id="scutl" style="margin-top:18px"></div></div></div></section>
+<section class="band"><h2>Gdzie wydajesz najwięcej</h2><div class="bars" id="smer" style="margin-top:20px"></div></section>
+<section class="band"><h2 id="stxh">Płatności</h2><p class="mut">Dotknij płatności, aby zmienić jej kategorię.</p>
+  <div class="two" style="margin:16px 0 8px"><label>Szukaj<input id="sq" type="search" autocomplete="off" placeholder="np. Biedronka"></label><label>Kategoria<select id="sfc"></select></label></div>
+  <button class="txt" id="sun" hidden style="padding:0"></button><ul class="list" id="stx"></ul><button id="smore" hidden style="margin-top:14px"></button></section>
+<section class="band"><h2>Wczytane wyciągi</h2><ul class="list" id="sfiles" style="margin-top:12px"></ul></section>
+</div></div>
+</main>
+
+<nav aria-label="Działy">
+<a href="#pulpit"><svg viewBox="0 0 24 24"><path d="M3 4v16h18M7 15l4-5 3 3 6-7"/></svg>Pulpit</a>
+<a href="#konta"><svg viewBox="0 0 24 24"><path d="M3 7.500h16a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12v3.500M16.500 13.800h.1"/></svg>Konta</a>
+<a href="#struktura"><svg viewBox="0 0 24 24"><path d="M20.5 14.5A9 9 0 1 1 9.500 3.500V14.500zM14 3a8 8 0 0 1 7 7h-7z"/></svg>Struktura</a>
+<a href="#zmiany"><svg viewBox="0 0 24 24"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>Zmiany</a>
+<a href="#wydatki"><svg viewBox="0 0 24 24"><path d="M5 3v18l2.500-1.800L10 21l2-1.800L14 21l2.500-1.800L19 21V3l-2.500 1.500L14 3l-2 1.500L10 3 7.500 4.500zM9 9h6M9 13.500h6"/></svg>Wydatki</a>
+<a href="#historia"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-8.500 6M3 4v5h5M12 7.500V12l3 2"/></svg>Historia</a>
+</nav>
+
+<dialog id="vd" aria-labelledby="vh"><form method="dialog">
+  <div class="wl"><span id="vlg" style="flex:none"></span><div><h2 id="vh" tabindex="-1" autofocus></h2><p class="mut" id="vi"></p></div></div>
+  <div><p class="num" id="vv"></p><p id="vt"></p></div>
+  <button type="button" id="vnote"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9.500 17.500l6-6M10 12.200h.1M15 16.800h.1"/></svg><span>Warunki promocji<small id="vnotet"></small></span><svg class="ico" viewBox="0 0 12 20" aria-hidden="true"><path d="M2 3l7 7-7 7"/></svg></button>
+  <div class="plot" id="vplot"><svg role="img" aria-label="Wykres stanu konta"></svg><div class="tip" hidden></div></div>
+  <ul class="list" id="vl"></ul>
+  <div class="foot"><div class="row"><button class="main" type="button" data-close>Zamknij</button><button type="button" class="txt" id="vedit">Zmień logo lub nazwę</button></div></div>
+</form></dialog>
+
+<dialog id="nd" aria-labelledby="nh"><form id="nf" novalidate>
+  <div><h2 id="nh" tabindex="-1" autofocus>Warunki promocji</h2><p class="mut" id="nacc"></p></div>
+  <label>Notatka<textarea id="ntext" maxlength="8000" placeholder="Np. 6% do 31 marca, do 100 000 zł. Warunek: wpływ 2000 zł i 5 płatności kartą w miesiącu."></textarea></label>
+  <div id="nph"></div>
+  <div id="naddw"><button type="button" id="nadd">Dodaj zdjęcie</button><input type="file" id="nfile" accept="image/*" multiple hidden aria-label="Zdjęcia warunków promocji"></div>
+  <div class="foot"><p class="err" id="nerr" role="alert" hidden></p><div class="row"><button class="main" id="nsave">Zapisz</button><button type="button" class="txt" id="ncancel">Anuluj</button></div></div>
+</form></dialog>
+<dialog id="bd" aria-labelledby="bh"><form id="bf" novalidate>
+  <div><h2 id="bh" tabindex="-1" autofocus>Przywrócić dane z kopii?</h2><p class="mut" id="bfrom"></p></div>
+  <ul class="list" id="bsum"></ul><p id="bwarn"></p>
+  <div class="foot"><p class="err" id="berr" role="alert" hidden></p><div class="row"><button class="main" id="bgo">Zastąp dane</button><button type="button" class="txt" id="bno">Anuluj</button></div></div>
+</form></dialog>
+<dialog id="wd" aria-labelledby="wh"><form id="wf" novalidate>
+  <div><h2 id="wh" tabindex="-1" autofocus></h2><p class="mut" id="wtxt"></p></div>
+  <label>Hasło<input type="password" id="wp1" autocomplete="off"></label><label id="wp2w">Powtórz hasło<input type="password" id="wp2" autocomplete="off"></label>
+  <label class="chk"><input type="checkbox" id="wshow">Pokaż hasło</label>
+  <div class="foot"><p class="err" id="werr" role="alert" hidden></p><div class="row"><button class="main" id="wgo"></button><button type="button" class="txt" id="wplain">Eksportuj bez hasła</button><button type="button" class="txt" id="wno">Anuluj</button></div></div>
+</form></dialog>
+<dialog id="gd" aria-labelledby="gh"><form novalidate><div><h2 id="gh" tabindex="-1" autofocus>Kopia przygotowana</h2><p class="mut">Zapisz plik w bezpiecznym miejscu. Na iPhonie wybierz „Zachowaj w Plikach”, najlepiej w iCloud Drive.</p></div><div class="foot"><div class="row"><button type="button" class="main" id="ggo">Zapisz plik</button><button type="button" class="txt" id="gno">Anuluj</button></div></div></form></dialog>
+<dialog id="hd" aria-labelledby="hh"><div><img src="ikona-180.png" alt=""><h2 id="hh" tabindex="-1" autofocus>Dodaj aplikację do ekranu początkowego</h2><p>Zrób to, zanim wpiszesz dane. Aplikacja z ikoną ma osobną pamięć niż Safari i telefon nie kasuje jej sam.</p><ol><li>Dotknij przycisku udostępniania w Safari (kwadrat ze strzałką w górę).</li><li>Wybierz „Do ekranu początkowego”, a potem „Dodaj”.</li><li>Otwórz aplikację z nowej ikony.</li></ol><button type="button" class="txt" id="hno">Zostań w przeglądarce</button></div></dialog>
+<dialog id="ld" aria-labelledby="lh"><div><h2 id="lh" tabindex="-1" autofocus></h2><div id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p id="lmsg" role="alert"></p><div id="keys"></div><p class="mut" id="lhelp" style="max-width:34ch;font-size:14px">Nie pamiętasz PIN-u? Możesz usunąć dane z aplikacji i odtworzyć je z kopii zapasowej.<br><button type="button" class="txt" id="lwipe" style="margin-top:6px">Usuń dane i zacznij od nowa</button></p></div></dialog>
+<dialog id="pd" aria-label="Podgląd zdjęcia"><div id="pbox"><img id="pimg" alt="Warunki promocji"></div><button type="button" id="pclose">Zamknij</button></dialog>
+
+<dialog id="sd" aria-labelledby="sh"><form id="sf" novalidate>
+  <h2 id="sh"></h2>
+  <label>Data stanu<input type="date" id="sdate" required></label>
+  <div class="seg" id="smode" role="group" aria-label="Sposób wpisania"><button type="button" data-m="acc">Wszystkie konta</button><button type="button" data-m="sum">Tylko suma</button></div>
+  <div id="srows" class="acc"></div>
+  <label id="ssum">Wartość netto, zł<input id="snet" inputmode="decimal" autocomplete="off"></label>
+  <div class="foot"><p id="stot" style="font-weight:600"></p><p class="err" id="serr" role="alert" hidden></p>
+    <div class="row"><button class="main" id="ssave">Zapisz</button><button type="button" class="txt" id="sdel">Usuń ten stan</button><button type="button" class="txt" data-close>Anuluj</button></div></div>
+</form></dialog>
+
+<dialog id="ad" aria-labelledby="ah"><form id="af" novalidate>
+  <h2 id="ah"></h2>
+  <div class="wl"><span id="aprev" style="flex:none"></span><div><div class="seg"><button type="button" id="apick" style="background:var(--soft)">Wybierz logo</button><button type="button" class="txt" id="aclr">Usuń logo</button></div><p class="mut" style="font-size:14px;margin-top:6px">Zdjęcie, zrzut ekranu lub plik z logo banku.</p></div>
+  <input type="file" id="afile" accept="image/*" hidden aria-label="Plik z logo"></div>
+  <label>Nazwa<input id="aname" autocomplete="off" placeholder="np. Konto oszczędnościowe"></label>
+  <label>Bank lub instytucja<input id="ainst" autocomplete="off"></label>
+  <label>Rodzaj<select id="acat"></select></label>
+  <label class="chk" id="asamew" hidden><input type="checkbox" id="asame"><span id="asamet"></span></label>
+  <div class="foot"><p class="err" id="aerr" role="alert" hidden></p>
+  <div class="row"><button class="main" id="asave">Zapisz</button><button type="button" class="txt" id="ahide"></button><button type="button" class="txt" data-close>Anuluj</button></div></div>
+</form></dialog>
+<dialog id="id" aria-labelledby="ih"><form id="if" novalidate>
+  <div><h2 id="ih"></h2><p class="mut" id="iname" style="overflow-wrap:anywhere"></p></div>
+  <div id="iok" style="display:grid;gap:16px">
+    <label>Z którego konta jest ten plik<select id="iacc"></select></label><label id="iow" hidden>Nazwa konta<input id="iother" autocomplete="off"></label>
+    <div><p id="isum" style="font-weight:600"></p><p class="mut" id="iwarn"></p></div><ul class="list" id="iprev"></ul>
+    <details><summary>Coś się nie zgadza?</summary><div><label>Kolumna z datą<select id="icd"></select></label><label>Kolumna z kwotą<select id="ica"></select></label><label>Kolumna z opisem<select id="ict"></select></label><label class="chk"><input type="checkbox" id="iflip">Odwróć znak kwot</label></div></details>
+  </div>
+  <div class="foot"><p class="err" id="ierr" role="alert" hidden></p><div class="row"><button class="main" id="isave">Zapisz transakcje</button><button type="button" class="txt" id="iskip"></button></div></div>
+</form></dialog>
+<dialog id="td" aria-labelledby="th"><form id="tf" novalidate>
+  <div><h2 id="th"></h2><p class="mut" id="tinfo"></p></div><p class="num" id="tamt"></p><p id="tdesc" style="overflow-wrap:anywhere"></p>
+  <label>Kategoria<select id="tcat"></select></label><label class="chk"><input type="checkbox" id="tall"><span id="tallt"></span></label>
+  <div class="foot"><p class="err" id="terr" role="alert" hidden></p><div class="row"><button class="main" id="tsave">Zapisz</button><button type="button" class="txt" data-close>Anuluj</button></div></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span></span><button type="button">Cofnij</button></div>
+
+<script src="store.js"></script>
+<script src="app.js"></script></body></html>
