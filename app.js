@@ -428,14 +428,15 @@ function files(){
 /* zakładka Dane */
 function hub(){
   const L=snaps.at(-1),n=snaps.length;$('t1').textContent=n?`${n} ${plural(n,'stan','stany','stanów')} kont`:'Jeszcze pusta';
-  $('t2').textContent=ui.backup?`Ostatnia: ${day(ui.backup)}`:'Nie masz jeszcze kopii';$('t3').textContent='Które konta rosną, a które tracą';$('t4').textContent='Majątek, wpływy i wydatki';
+  $('t2').textContent=ui.backup?`Ostatnia: ${day(ui.backup)}`:'Nie masz jeszcze kopii';$('t3').textContent='Jak przyrastają Twoje inwestycje';$('t4').textContent='Majątek, wpływy i wydatki';
 }
 // zmiana konta w okresie, liczona od pierwszego znanego stanu
 const chg=(P,a)=>{const f=P.find(s=>a.id in s.values),e=P.at(-1);if(!f||!P.some(s=>s.values[a.id]))return null;const v0=f.values[a.id],v1=e.values[a.id]??0;return{a,v0,v1,d:v1-v0,s:sign(a),since:f.date,late:f!==P[0],gone:!(a.id in e.values),n:days(f.date,e.date)}};
 const avgM=(d,n)=>n>45?`, średnio ${sg(d/(n*864e5/MON),zl0)} na miesiąc`:'';
 // stany z podziałem na konta, na końcu bieżący
 const states=()=>{const det=snaps.filter(s=>s.values);if(!snaps.at(-1)?.values||!liveOn().length)return det;const N={...nowSnap(),id:'now',date:iso(new Date())};return[...(det.at(-1).date===N.date?det.slice(0,-1):det),N]};
-const F={p:'0',a:null,b:null,kind:'all',bank:'',show:'all',sort:'best'};
+const INV=['emerytura','obligacje','inwestycje'];
+const F={p:'0',a:null,b:null,kind:'inv',bank:'',show:'all',sort:'best'};
 function stats(){
   const E=states(),ok=E.length>1,Z=E.at(-1),known=new Set(E.flatMap(s=>Object.keys(s.values)));$('qwait').hidden=ok;for(const i of['qf','qs1','qs2'])$(i).hidden=!ok;if(!ok)return;
   const near=m=>{const d=D(Z.date),want=iso(new Date(d.getFullYear(),d.getMonth()-m,Math.min(d.getDate(),28))),x=E.slice(0,-1).reduce((x,s)=>Math.abs(days(s.date,want))<Math.abs(days(x.date,want))?s:x);return m===1||Math.abs(days(x.date,want))<=20?x:null};
@@ -444,15 +445,15 @@ function stats(){
   let i=0,j=E.length-1;if(+F.p)i=E.indexOf(near(+F.p));if(F.p==='x'){const x=E.findIndex(s=>s.id===F.a),y=E.findIndex(s=>s.id===F.b);i=x<0?0:x;j=y<0?E.length-1:y;if(i>j)[i,j]=[j,i];if(i===j)j<E.length-1?j++:i--}
   const opt=(l,on)=>l.map(([k,t])=>`<option value="${esc(k)}"${k===on?' selected':''}>${esc(t)}</option>`).join(''),dl=l=>[...l].reverse().map(s=>[s.id,s.id==='now'?'Dziś':day(s.date)]);
   $('qx').hidden=F.p!=='x';$('qa').innerHTML=opt(dl(E.slice(0,-1)),E[i].id);$('qb').innerHTML=opt(dl(E.slice(1)),E[j].id);
-  const kc=a=>CAT[a.cat]?a.cat:'inne',have=acc.filter(a=>known.has(a.id)),ks=Object.keys(CAT).filter(k=>have.some(a=>kc(a)===k)),bk=[...new Set(have.map(a=>a.inst).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));
-  if(CAT[F.kind]&&!ks.includes(F.kind))F.kind='all';if(!bk.includes(F.bank))F.bank='';
-  $('qkind').innerHTML=opt([['all','Wszystkie konta'],['ass','Aktywa'],['debt','Zobowiązania'],...ks.map(k=>[k,CAT[k][0]])],F.kind);$('qbank').innerHTML=opt([['','Wszystkie'],...bk.map(b=>[b,b])],F.bank);$('qshow').value=F.show;$('qsort').value=F.sort;
-  const P=E.slice(i,j+1),A=P[0],B=P.at(-1),X=have.filter(a=>(F.kind==='all'||(F.kind==='ass'?sign(a)>0:F.kind==='debt'?sign(a)<0:kc(a)===F.kind))&&(!F.bank||a.inst===F.bank));
+  const kc=a=>CAT[a.cat]?a.cat:'inne',have=acc.filter(a=>known.has(a.id)),ks=Object.keys(CAT).filter(k=>have.some(a=>kc(a)===k)),inv=ks.some(k=>INV.includes(k));if(CAT[F.kind]&&!ks.includes(F.kind)||F.kind==='inv'&&!inv)F.kind='all';
+  const inK=a=>F.kind==='all'||(F.kind==='inv'?INV.includes(kc(a)):F.kind==='ass'?sign(a)>0:F.kind==='debt'?sign(a)<0:kc(a)===F.kind),bk=[...new Set(have.filter(inK).map(a=>a.inst).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));if(!bk.includes(F.bank))F.bank='';
+  $('qkind').innerHTML=opt([...(inv?[['inv','Inwestycje']]:[]),['all','Wszystkie konta'],['ass','Aktywa'],['debt','Zobowiązania'],...ks.map(k=>[k,CAT[k][0]])],F.kind);$('qbank').innerHTML=opt([['','Wszystkie'],...bk.map(b=>[b,b])],F.bank);$('qshow').value=F.show;$('qsort').value=F.sort;
+  const P=E.slice(i,j+1),A=P[0],B=P.at(-1),X=have.filter(a=>inK(a)&&(!F.bank||a.inst===F.bank));
   // dawne stany mają zobowiązania tylko łącznie, więc nie da się ich wtedy rozdzielić na konta
   const lump=A.debt!=null||B.debt!=null,owe=F.kind==='debt'||CAT[F.kind]?.[1]===-1,neg=X.some(a=>sign(a)<0),cut1=lump&&neg,drop=cut1&&X.some(a=>sign(a)>0);
   const sum=s=>!F.bank&&['all','ass','debt'].includes(F.kind)?{all:net,ass:assets,debt}[F.kind](s):neg&&!drop&&s.debt!=null?null:(drop?X.filter(a=>sign(a)>0):X).reduce((t,a)=>t+(s.values[a.id]||0)*(owe?1:sign(a)),0);
   const T=P.map(s=>({t:+D(s.date),d:s.date,v:sum(s)})).filter(q=>q.v!=null),q0=T[0],q1=T.at(-1);
-  $('qh').textContent=[F.kind==='all'?(F.bank?'':'Cały majątek'):F.kind==='ass'?'Aktywa':F.kind==='debt'?'Zobowiązania':CAT[F.kind][0],F.bank].filter(Boolean).join(', ');
+  $('qh').textContent=[F.kind==='inv'?'Inwestycje':F.kind==='all'?(F.bank?'':'Cały majątek'):F.kind==='ass'?'Aktywa':F.kind==='debt'?'Zobowiązania':CAT[F.kind][0],F.bank].filter(Boolean).join(', ');
   const has=X.length&&T.length>1;$('qplot').hidden=!has;$('qnum').textContent=has?sg(q1.v-q0.v):'';$('qnum').className='num '+(has?cls((q1.v-q0.v)*(owe?-1:1)):'');
   $('qtxt').textContent=!X.length?'Żadne konto nie pasuje do wybranych filtrów.':has?`Z ${zl(q0.v)} na ${zl(q1.v)}${pct(q1.v,q0.v)}. ${day(q0.d)} – ${day(q1.d)}${avgM(q1.v-q0.v,days(q0.d,q1.d))}.`:'W tym okresie jest za mało danych, żeby policzyć zmianę.';
   if(has)chart($('qplot'),T,owe?-1:1);
