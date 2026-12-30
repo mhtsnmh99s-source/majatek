@@ -105,10 +105,12 @@
 <dialog id="vd" aria-labelledby="vh"><form method="dialog">
   <div class="wl"><span id="vlg" style="flex:none"></span><div><h2 id="vh" tabindex="-1" autofocus></h2><p class="mut" id="vi"></p></div></div>
   <div><p class="num" id="vv"></p><p id="vt"></p></div>
+  <button type="button" class="main" id="vset" style="justify-self:start">Zaktualizuj stan</button>
+  <div id="vup" hidden><label><span id="vupt"></span><input id="vnew" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label><p class="mut">Zmieni się tylko to konto. Punkt na głównym wykresie dodaje dopiero stan wszystkich kont.</p><p class="err" id="verr" role="alert" hidden></p><div class="row" style="justify-content:flex-start"><button type="button" class="main" id="vsave">Zapisz</button><button type="button" class="txt" id="vno">Anuluj</button></div></div>
   <button type="button" id="vnote"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9.500 17.500l6-6M10 12.200h.1M15 16.800h.1"/></svg><span>Warunki promocji<small id="vnotet"></small></span><svg class="ico" viewBox="0 0 12 20" aria-hidden="true"><path d="M2 3l7 7-7 7"/></svg></button>
   <div class="plot" id="vplot"><svg role="img" aria-label="Wykres stanu konta"></svg><div class="tip" hidden></div></div>
   <ul class="list" id="vl"></ul>
-  <div class="foot"><div class="row"><button class="main" type="button" data-close>Zamknij</button><button type="button" class="txt" id="vedit">Zmień logo lub nazwę</button></div></div>
+  <div class="foot"><div class="row"><button type="button" data-close>Zamknij</button><button type="button" class="txt" id="vedit">Zmień logo lub nazwę</button></div></div>
 </form></dialog>
 
 <dialog id="nd" aria-labelledby="nh"><form id="nf" novalidate>

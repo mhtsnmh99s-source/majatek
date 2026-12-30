@@ -16,11 +16,14 @@ const day=s=>fd.format(D(s)), MON=30.4375*864e5;
 const days=(a,b)=>Math.round((D(b)-D(a))/864e5);
 const plural=(n,a,b,c)=>n===1?a:(n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?b:c);
 
-let db=null,acc=null,snaps=null,range=0,what='net',tab='pulpit',cmpId=null,cmpTo=null,V=null,notes=null,blobs=null,lock,locked=false,ui={},dl=null,N=null,S=null,A=null,timer;
+let live={},db=null,acc=null,snaps=null,range=0,what='net',tab='pulpit',cmpId=null,cmpTo=null,V=null,notes=null,blobs=null,lock,locked=false,ui={},dl=null,N=null,S=null,A=null,timer;
 const byId=()=>Object.fromEntries(acc.map(a=>[a.id,a]));
 const part=(s,sn)=>{const M=byId();return Object.entries(s.values||{}).reduce((t,[k,v])=>t+(M[k]&&sign(M[k])===sn?v:0),0)};
 const debt=s=>part(s,-1)+(+s.debt||0), assets=s=>part(s,1); // debt: zobowiązania znane tylko łącznie
 const net=s=>s.values?assets(s)-debt(s):+s.net||0;
+// bieżący stan: ostatni stan wszystkich kont z późniejszymi zmianami pojedynczych kont (live: {id:{v,d}})
+const liveOn=()=>{const L=snaps.at(-1),M=byId();return L?.values?Object.entries(live).filter(([k,x])=>M[k]&&x.d>=L.date&&!(L.debt!=null&&sign(M[k])<0)):[]};
+const nowSnap=()=>{const L=snaps.at(-1);return L?.values?{...L,values:{...L.values,...Object.fromEntries(liveOn().map(([k,x])=>[k,x.v]))}}:L};
 const TABS={pulpit:'Mój majątek',zmiany:'Zmiany',struktura:'Struktura',konta:'Konta',historia:'Historia',wydatki:'Wydatki',ustawienia:'Ustawienia'};
 const press=(id,l,on)=>$(id).innerHTML=l.map(([k,t])=>`<button data-k="${k}" aria-pressed="${k===on}">${t}</button>`).join('');
 
@@ -28,7 +31,7 @@ function render(){
   if(!acc||!snaps||lock===undefined||locked)return;
   $('add').disabled=false;const sw=tab==='wydatki',st=tab==='ustawienia';$('add').hidden=sw||st;$('simp').hidden=!sw;for(const i of['sp','sempty','spwait'])$(i).hidden=true;
   const has=snaps.length>0;$('main').hidden=false;$('wait').hidden=has||sw||st;$('top').hidden=!has||tab!=='pulpit';
-  $('title').textContent=has&&tab!=='pulpit'?`Majątek: ${zl0(net(snaps.at(-1))).replace(/\s/g,'\u00a0')}`:TABS.pulpit;
+  $('title').textContent=has&&tab!=='pulpit'?`Majątek: ${zl0(net(nowSnap())).replace(/\s/g,'\u00a0')}`:TABS.pulpit;
   for(const e of document.querySelectorAll('[data-tab]'))e.hidden=e.dataset.tab!==tab||!has&&tab!=='konta'&&!sw&&!st;
   st?$('gear').setAttribute('aria-current','page'):$('gear').removeAttribute('aria-current');
   for(const a of document.querySelectorAll('nav a'))a.hash==='#'+tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
@@ -37,12 +40,11 @@ function render(){
   remind();
   accounts();
   if(!has){$('waitbig').textContent='Zacznij od pierwszego stanu';$('waittxt').textContent=acc.length?'Masz już konta. Wpisz ich aktualny stan, a pojawią się wykresy.':'Dodaj konta, a potem wpisz, ile na nich jest.';return}
-  const L=snaps.at(-1),P=snaps.at(-2),n=net(L);
+  const last=snaps.at(-1),L=nowSnap(),P=liveOn().length?last:snaps.at(-2),n=net(L),now=iso(new Date());
   $('net').innerHTML=(hush?'•••••':n2.format(n))+' <small>zł</small>';eye();
   const dv=P?n-net(P):0,still=P&&Math.abs(dv)<Math.abs(net(P))*.001||!dv,dir=still?'flat':dv>0?'up':'down'; // poniżej 0,1% to stagnacja
   $('delta').innerHTML=P?`<span class="chg ${dir}"><svg viewBox="0 0 24 24" role="img" aria-label="${{up:'Wzrost',down:'Spadek',flat:'Bez większych zmian'}[dir]}"><path d="${{up:'M12 20V4M5 11l7-7 7 7',down:'M12 4v16M5 13l7 7 7-7',flat:'M4 12h16M13 5l7 7-7 7'}[dir]}"/></svg>${sg(dv)}${pct(n,net(P))}</span><span>od ${day(P.date)}</span>`:'';
-  const old=days(L.date,iso(new Date()));
-  $('fresh').textContent=`Stan na ${day(L.date)}.`+(old>=28?` Minęło ${old} dni, czas dodać nowy.`:'');
+  $('fresh').textContent=`Stan na dziś, ${day(now)}. Wszystkie konta: ${last.date===now?'dzisiaj':day(last.date)}.`+(now.slice(0,7)>last.date.slice(0,7)?' Czas dodać stan za ten miesiąc.':'');
   press('what',[['net','Wartość netto'],['ass','Aktywa'],['debt','Zobowiązania']],what);
   press('range',[['3','3 mies.'],['6','6 mies.'],...(days(snaps[0].date,L.date)>400?[['12','Rok']]:[]),['0','Od początku']],String(range));
   $('ad2').innerHTML=L.values?[['Aktywa',assets(L),P?.values&&assets(L)-assets(P),1],['Zobowiązania',debt(L),P?.values&&debt(L)-debt(P),-1]].map(([t,v,d,s])=>`<div><h3>${t}</h3><p class="num${s<0&&v>0?' owe':''}" style="font-size:clamp(23px,5vw,46px)">${zl0(v)}</p>${d==null?'':`<p class="${cls(Math.round(d)*s)}" style="font-weight:600">${sg(d,zl0)}</p>`}</div>`).join(''):'';
@@ -86,7 +88,7 @@ function hover(e){
 const leave=e=>{const b=e.currentTarget;b.querySelector('.tip').hidden=true;b.querySelector('.cross')?.setAttribute('visibility','hidden')};
 const ini=a=>(String(a.inst||a.name||'?').match(/\p{L}+/u)||['?'])[0].slice(0,3).toUpperCase();
 const logo=a=>/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(a?.logo||'')?`<img class="lg" src="${a.logo}" alt="">`:`<span class="lg" aria-hidden="true">${esc(ini(a||{}))}</span>`;
-const serie=id=>snaps.filter(s=>s.values&&id in s.values).map(s=>({t:+D(s.date),v:s.values[id],d:s.date}));
+const serie=id=>{const P=snaps.filter(s=>s.values&&id in s.values).map(s=>({t:+D(s.date),v:s.values[id],d:s.date})),x=liveOn().find(e=>e[0]===id)?.[1];if(x){if(P.at(-1)?.d===x.d)P.pop();P.push({t:+D(x.d),v:x.v,d:x.d,one:1})}return P};
 const spark=P=>{if(P.length<2)return'<span class="nos"></span>';const v=P.map(q=>q.v),a=Math.min(...v),b=Math.max(...v)-a||1,k=P[0].t,w=P.at(-1).t-k;return`<svg viewBox="0 0 64 30" aria-hidden="true"><path d="${P.map((q,i)=>(i?'L':'M')+((q.t-k)/w*64).toFixed(1)+' '+(27-(q.v-a)/b*24).toFixed(1)).join('')}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`};
 
 const NOTE='<svg class="ico" viewBox="0 0 24 24" role="img" aria-label="Zapisane warunki promocji"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9.500 17.500l6-6M10 12.200h.1M15 16.800h.1"/></svg>';
@@ -95,10 +97,11 @@ function view(id){
   const a=acc.find(x=>x.id===id);if(!a)return;V=id;const P=serie(id),L=P.at(-1),F=P[0],s=sign(a);
   $('vh').textContent=a.name;$('vlg').innerHTML=logo(a);$('vi').textContent=[a.inst,cat(a)[0]].filter(Boolean).join(', ');$('vv').textContent=L?zl(L.v):'Brak stanu';$('vv').className='num'+(s<0&&L?.v>0?' owe':'');
   $('vt').textContent=P.length>1?`${sg(L.v-F.v)}${pct(L.v,F.v)} od ${day(F.d)}`:'';$('vt').className=P.length>1?cls((L.v-F.v)*s):'';
-  $('vl').innerHTML=P.map((q,i)=>`<li><span>${day(q.d)}</span><span class="v">${zl(q.v)}${i?`<small class="${cls((q.v-P[i-1].v)*s)}">${q.v===P[i-1].v?'bez zmian':sg(q.v-P[i-1].v)}</small>`:''}</span></li>`).reverse().join('');
+  $('vl').innerHTML=P.map((q,i)=>`<li><span>${day(q.d)}${q.one?'<small class="mut" style="display:block">tylko to konto</small>':''}</span><span class="v">${zl(q.v)}${i?`<small class="${cls((q.v-P[i-1].v)*s)}">${q.v===P[i-1].v?'bez zmian':sg(q.v-P[i-1].v)}</small>`:''}</span></li>`).reverse().join('');
   const nt=notes?.[id];$('vnote').hidden=!notes||!(a.cat==='gotowka'||nt);
   $('vnotet').textContent=nt?[String(nt.text||'').trim().split('\n')[0],photosOf(nt).length&&`zdjęcia: ${photosOf(nt).length}`].filter(Boolean).join(', '):'Dodaj notatkę lub zdjęcie';
-  if(!$('vd').open){$('vd').showModal();$('vd').scrollTop=0}chart($('vplot'),P,s);
+  const lump=snaps.at(-1)?.debt!=null&&s<0;$('vupt').textContent=s<0?'Ile zostało do spłaty, zł':'Stan na dziś, zł';
+  if(!$('vd').open){$('vup').hidden=true;$('vd').showModal();$('vd').scrollTop=0}$('vset').hidden=a.hidden||lump||!$('vup').hidden;chart($('vplot'),P,s);
 }
 // okres między stanami należy do miesiąca, w którym wypada jego środek; kilka stanów w miesiącu sumuje się
 let stOn=null,stYr=null;const OD=['stycznia','lutego','marca','kwietnia','maja','czerwca','lipca','sierpnia','września','października','listopada','grudnia'];
@@ -143,8 +146,8 @@ function compare(){
 const sums=s=>{const M=byId(),o={};for(const[k,v]of Object.entries(s.values))if(M[k]&&sign(M[k])>0){const c=CAT[M[k].cat]?M[k].cat:'inne';o[c]=(o[c]||0)+v}return o};
 function structure(){
   const det=snaps.filter(s=>s.values),s=det.at(-1);if(!s){$('strinfo').textContent='Dodaj stan z podziałem na konta.';$('stack').innerHTML=$('cats').innerHTML='';$('timebox').hidden=true;return}
-  const o=sums(s),T=assets(s)||1,ks=Object.keys(CAT).filter(k=>o[k]>0);
-  $('strinfo').textContent=`Aktywa ${zl(assets(s))}. Stan na ${day(s.date)}.`;
+  const c=s===snaps.at(-1)?nowSnap():s,o=sums(c),T=assets(c)||1,ks=Object.keys(CAT).filter(k=>o[k]>0);
+  $('strinfo').textContent=`Aktywa ${zl(assets(c))}. Stan na ${c===s?day(s.date):'dziś, '+day(iso(new Date()))}.`;
   $('stack').innerHTML=ks.map(k=>`<i style="flex:${o[k]/T} 1 0;background:var(${CAT[k][2]})"></i>`).join('');
   $('cats').innerHTML=ks.sort((a,b)=>o[b]-o[a]).map(k=>`<li><span class="n"><i class="dot" style="background:var(${CAT[k][2]})"></i>${CAT[k][0]}</span><span class="v">${zl(o[k])}</span><span class="v mut" style="width:4em">${n1.format(o[k]/T*100)}%</span></li>`).join('');
   $('timebox').hidden=det.length<2;
@@ -157,8 +160,8 @@ function structure(){
 }
 
 function accounts(){
-  const det=snaps.filter(s=>s.values),L=det.at(-1),P=det.at(-2),val=a=>L?.values[a.id]||0;
-  const row=a=>{const s=sign(a),v=L&&a.id in L.values,d=v&&P&&a.id in P.values?L.values[a.id]-P.values[a.id]:null;
+  const det=snaps.filter(s=>s.values),L=snaps.at(-1)?.values?nowSnap():det.at(-1),one=new Set(liveOn().map(e=>e[0])),val=a=>L?.values[a.id]||0;
+  const row=a=>{const s=sign(a),v=L&&a.id in L.values,P=one.has(a.id)?det.at(-1):det.at(-2),d=v&&P&&a.id in P.values?L.values[a.id]-P.values[a.id]:null;
     return`<li><button class="acr ac" data-acc="${esc(a.id)}">${logo(a)}<span class="n">${esc(a.name)}<small>${esc(a.inst)}${notes?.[a.id]?NOTE:''}</small></span>${spark(serie(a.id))}<span class="v">${v?`<span${s<0&&L.values[a.id]>0?' class="owe"':''}>${zl(L.values[a.id])}</span>`:a.hidden?'':'brak stanu'}${d==null?'':`<small class="${cls(d*s)}">${d?sg(d):'bez zmian'}</small>`}</span></button></li>`};
   const grp=(t,l,sum,owe)=>`<div><div class="grp${owe?' owe':''}"><span>${t}</span><span>${sum?zl(l.reduce((x,a)=>x+val(a),0)):''}</span></div><ul class="list">${l.map(row).join('')||'<li class="mut">Brak</li>'}</ul></div>`;
   const on=sn=>acc.filter(a=>!a.hidden&&sign(a)===sn).sort((a,b)=>val(b)-val(a)),hid=acc.filter(a=>a.hidden);
@@ -170,7 +173,7 @@ function history(){
 
 /* formularz stanu */
 function openSnap(id,draft){
-  const s=snaps.find(x=>x.id===id),last=snaps.filter(x=>x.values).at(-1),M=byId();
+  const s=snaps.find(x=>x.id===id),last=snaps.at(-1)?.values?nowSnap():snaps.filter(x=>x.values).at(-1),M=byId();
   S={id:s?s.id:null,had:s?s.values||{}:last?.values||{},mode:draft?.mode||(s&&!s.values?'sum':'acc')};
   $('sh').textContent=s?'Popraw stan':'Nowy stan kont';$('sdate').max=iso(new Date());$('sdate').value=draft?.date||(s?s.date:iso(new Date()));
   const base=s?s.values||{}:last?.values||{},list=acc.filter(a=>!a.hidden||(s?.values&&a.id in s.values)).filter(a=>s?.debt==null||sign(a)>0||a.id in s.values).sort((a,b)=>sign(b)-sign(a)||(a.order??99)-(b.order??99));
@@ -198,7 +201,10 @@ async function saveSnap(ev){ev.preventDefault();
   if(S.mode==='acc'&&!Object.keys(r.values).length)return fail($('serr'),'Wpisz kwotę przynajmniej jednego konta albo wybierz „Tylko suma”.');
   if(snaps.some(s=>s.id===date&&s.id!==S.id))return fail($('serr'),`Stan na ${day(date)} już istnieje. Popraw go w Historii.`,$('sdate'));
   $('ssave').disabled=true;
-  try{await db.doc('snapshots/'+date).set(S.mode==='sum'?{date,net:r.net}:{date,values:r.values,...(r.debt==null?{}:{debt:r.debt})});if(S.id&&S.id!==date)await db.doc('snapshots/'+S.id).delete();$('sd').close();toast('Zapisano')}
+  try{await db.doc('snapshots/'+date).set(S.mode==='sum'?{date,net:r.net}:{date,values:r.values,...(r.debt==null?{}:{debt:r.debt})});if(S.id&&S.id!==date)await db.doc('snapshots/'+S.id).delete();
+    // pełny stan zastępuje wcześniejsze zmiany pojedynczych kont
+    if(r.values)for(const k of Object.keys(live))if(live[k].d<=date&&(!S.id||r.values[k]!==S.had[k]))await db.doc('live/'+k).delete();
+    $('sd').close();toast('Zapisano')}
   catch(e){fail($('serr'),why(e))}finally{$('ssave').disabled=false}
 }
 async function delSnap(){
@@ -568,6 +574,13 @@ $('steps').onclick=e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(k){stO
 $('cmp').onchange=$('cmpto').onchange=()=>span(at('cmp'),at('cmpto'));$('cmpq').onclick=e=>{const k=e.target.dataset.k;if(k){cmpId=k;cmpTo=null;compare()}};
 $('apick').onclick=()=>$('afile').click();$('aclr').onclick=()=>{A.logo='';showLogo()};$('ainst').oninput=$('aname').oninput=showLogo;$('asame').onchange=e=>e.target.dataset.set=1;
 $('afile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('aerr').hidden=true;try{A.logo=await shrink(f);showLogo()}catch{fail($('aerr'),'Nie udało się otworzyć tego obrazka. Spróbuj z plikiem PNG lub JPG albo ze zrzutem ekranu.')}};
+// aktualizacja jednego konta
+$('vset').onclick=()=>{if(!snaps.at(-1)?.values){$('vd').close();return openSnap()}const v=serie(V).at(-1)?.v;$('vset').hidden=true;$('vup').hidden=false;$('verr').hidden=true;$('vnew').value=v==null?'':n2.format(v);$('vnew').focus();$('vnew').select()};
+$('vno').onclick=()=>{$('vup').hidden=true;$('vset').hidden=false};
+$('vsave').onclick=async()=>{const id=V,v=num($('vnew').value),was=live[id]&&{...live[id]};if(isNaN(v))return fail($('verr'),'Wpisz kwotę cyframi, np. 12 500,00.',$('vnew'));$('vsave').disabled=true;
+  try{await db.doc('live/'+id).set({v,d:iso(new Date())});$('vd').close();toast('Zapisano: '+acc.find(a=>a.id===id).name,()=>was?db.doc('live/'+id).set(was):db.doc('live/'+id).delete())}catch(e){fail($('verr'),why(e))}finally{$('vsave').disabled=false}};
+$('vd').querySelector('form').onsubmit=e=>{e.preventDefault();if(!$('vup').hidden&&!$('vsave').disabled)$('vsave').onclick()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()}); // po północy data „dziś” ma się zmienić
 $('vedit').onclick=()=>{$('vd').close();openAcc(V)};
 for(const b of[$('plot'),$('vplot')]){b.addEventListener('pointermove',hover);b.addEventListener('pointerdown',hover);b.addEventListener('pointerleave',leave)}
 $('copy').onclick=async()=>{const f=v=>v==null?'':String(v).replace('.',','),q=s=>'"'+s.replace(/"/g,'""')+'"';
@@ -645,7 +658,7 @@ const ios=/iPhone|iPad/.test(navigator.userAgent),inApp=navigator.standalone||ma
 if(ios&&!inApp&&!kept('mm-web'))$('hd').showModal();$('hno').onclick=()=>{keep('mm-web','1');$('hd').close()};
 
 /* kopia zapasowa */
-const COL=['accounts','snapshots','txs','spend','notes'],plain=v=>JSON.parse(JSON.stringify(v));
+const COL=['accounts','snapshots','live','txs','spend','notes'],plain=v=>JSON.parse(JSON.stringify(v));
 async function readAll(){const o={};for(const c of COL){const q=await db.collection(c).get();if(q.metadata?.fromCache)throw Error('brak połączenia z bazą');o[c]=Object.fromEntries(q.docs.map(d=>[d.id,plain(d.data())]))}return o}
 const say=(t,err)=>{$('bmsg').textContent=t;$('bmsg').hidden=!t;$('bmsg').className=err?'err':''};
 const dataUrl=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
@@ -678,6 +691,7 @@ function parseBackup(j){
   let bad=0;
   for(const[k,v]of ent('accounts')){if(!v.name||!CAT[v.cat]){bad++;continue}o.accounts[k]={name:str(v.name,200),inst:str(v.inst,200),cat:v.cat,...(fin(v.order)?{order:v.order}:{}),...(v.hidden!=null?{hidden:!!v.hidden}:{}),...(/^data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+$/.test(v.logo)?{logo:v.logo}:{})}}
   for(const[k,v]of ent('snapshots')){if(!dt(k)||!(v.values||fin(v.net))){bad++;continue}o.snapshots[k]={date:k,...(v.values?{values:nums(v.values)}:{net:v.net}),...(fin(v.debt)?{debt:v.debt}:{})}}
+  for(const[k,v]of ent('live'))if(fin(v.v)&&dt(v.d))o.live[k]={v:v.v,d:v.d};else bad++;
   for(const[k,v]of ent('txs')){const tx=(Array.isArray(v.tx)?v.tx:[]).filter(x=>dt(x?.d)&&fin(x.a)).map(x=>({d:x.d,a:x.a,t:str(x.t,300),n:fin(x.n)?x.n:1,...(x.k?{k:str(x.k,80)}:{}),...(SC[x.c]?{c:x.c}:{})}));if(!tx.length){bad++;continue}o.txs[k]={month:str(v.month,7),acct:str(v.acct,120),name:str(v.name,200),tx}}
   const r=Object.entries(j.data.spend?.rules?.map||{}).filter(([,c])=>SC[c]);if(r.length)o.spend.rules={map:Object.fromEntries(r)};
   for(const[k,v]of ent('notes'))o.notes[k]={text:str(v.text,8000),photos:photosOf(v),updated:dt(v.updated)?v.updated:iso(new Date())};
@@ -725,6 +739,7 @@ const start=d=>{if(d?.k){pend=d;if(acc&&snaps)ready()}};hot?.ready?hot.ready(sta
   const err=()=>{clearTimeout(slow);bad('Nie udało się odczytać danych z telefonu. Zamknij aplikację i otwórz ją ponownie.')};
   const docs=q=>q.docs.map(d=>({...d.data(),id:d.id}));
   db.collection('accounts').onSnapshot(q=>{acc=docs(q).sort((a,b)=>(a.order??99)-(b.order??99));if(snaps&&lock!==undefined)clearTimeout(slow);ready()},err);
+  db.collection('live').onSnapshot(q=>{live=Object.fromEntries(docs(q).map(({id,...x})=>[id,x]));ready()},err);
   db.collection('snapshots').onSnapshot(q=>{snaps=docs(q).filter(s=>/^\d{4}-\d\d-\d\d$/.test(s.date)).sort((a,b)=>a.date<b.date?-1:1);if(acc&&lock!==undefined)clearTimeout(slow);ready()},err);
   db.doc('settings/lock').onSnapshot(s=>{if(!s.exists&&s.metadata?.fromCache)return;const first=lock===undefined,d=s.exists?s.data():null;lock=d?.hash&&d?.salt?{hash:d.hash,salt:d.salt,...(d.face?{face:d.face}:{})}:null;if(acc&&snaps)clearTimeout(slow);if(first&&lock)lockNow();if(!lock&&locked)unlock();else ready()},err);
   db.doc('settings/ui').onSnapshot(s=>{if(s.exists){look(s.data());render()}},()=>{});
