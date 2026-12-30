@@ -24,19 +24,21 @@ const net=s=>s.values?assets(s)-debt(s):+s.net||0;
 // bieżący stan: ostatni stan wszystkich kont z późniejszymi zmianami pojedynczych kont (live: {id:{v,d}})
 const liveOn=()=>{const L=snaps.at(-1),M=byId();return L?.values?Object.entries(live).filter(([k,x])=>M[k]&&x.d>=L.date&&!(L.debt!=null&&sign(M[k])<0)):[]};
 const nowSnap=()=>{const L=snaps.at(-1);return L?.values?{...L,values:{...L.values,...Object.fromEntries(liveOn().map(([k,x])=>[k,x.v]))}}:L};
-const TABS={pulpit:'Mój majątek',zmiany:'Zmiany',struktura:'Struktura',konta:'Konta',historia:'Historia',wydatki:'Wydatki',ustawienia:'Ustawienia'};
+const TABS={pulpit:'Mój majątek',zmiany:'Zmiany',struktura:'Struktura',konta:'Konta',historia:'Historia',dane:'Dane',kopia:'Kopia zapasowa',statystyki:'Statystyki',rok:'Podsumowanie roku',wydatki:'Wydatki',ustawienia:'Ustawienia'};
+const SUB=['historia','kopia','statystyki','rok'];
 const press=(id,l,on)=>$(id).innerHTML=l.map(([k,t])=>`<button data-k="${k}" aria-pressed="${k===on}">${t}</button>`).join('');
 
 function render(){
   if(!acc||!snaps||lock===undefined||locked)return;
-  $('add').disabled=false;const sw=tab==='wydatki',st=tab==='ustawienia';$('add').hidden=sw||st;$('simp').hidden=!sw;for(const i of['sp','sempty','spwait'])$(i).hidden=true;
-  const has=snaps.length>0;$('main').hidden=false;$('wait').hidden=has||sw||st;$('top').hidden=!has||tab!=='pulpit';
+  $('add').disabled=false;const sw=tab==='wydatki',st=tab==='ustawienia';$('add').hidden=sw||st||tab==='kopia'||tab==='rok';const dn={dane:hub,kopia,statystyki:stats,rok:yearly}[tab];$('simp').hidden=!sw;for(const i of['sp','sempty','spwait'])$(i).hidden=true;
+  const has=snaps.length>0;$('main').hidden=false;$('wait').hidden=has||sw||st||!!dn;$('top').hidden=!has||tab!=='pulpit';
   $('title').textContent=has&&tab!=='pulpit'?`Majątek: ${zl0(net(nowSnap())).replace(/\s/g,'\u00a0')}`:TABS.pulpit;
-  for(const e of document.querySelectorAll('[data-tab]'))e.hidden=e.dataset.tab!==tab||!has&&tab!=='konta'&&!sw&&!st;
+  for(const e of document.querySelectorAll('[data-tab]'))e.hidden=e.dataset.tab!==tab||!has&&tab!=='konta'&&!sw&&!st&&!dn;
   st?$('gear').setAttribute('aria-current','page'):$('gear').removeAttribute('aria-current');
-  for(const a of document.querySelectorAll('nav a'))a.hash==='#'+tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  for(const a of document.querySelectorAll('nav a'))a.hash==='#'+(SUB.includes(tab)?'dane':tab)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   if(sw)return spend();
   if(st)return settings();
+  if(dn){dn();if(has&&$('vd').open)view(V);return}
   remind();
   accounts();
   if(!has){$('waitbig').textContent='Zacznij od pierwszego stanu';$('waittxt').textContent=acc.length?'Masz już konta. Wpisz ich aktualny stan, a pojawią się wykresy.':'Dodaj konta, a potem wpisz, ile na nich jest.';return}
@@ -105,10 +107,10 @@ function view(id){
 }
 // okres między stanami należy do miesiąca, w którym wypada jego środek; kilka stanów w miesiącu sumuje się
 let stOn=null,stYr=null;const OD=['stycznia','lutego','marca','kwietnia','maja','czerwca','lipca','sierpnia','września','października','listopada','grudnia'];
+const mchg=()=>{const o={};snaps.slice(1).forEach((s,i)=>{const b=snaps[i],k=iso(new Date((+D(b.date)+ +D(s.date))/2)).slice(0,7),v=net(s)-net(b);if(o[k]){o[k].v+=v;o[k].b=s.date}else o[k]={k,a:b.date,b:s.date,v}});return Object.values(o)};
 function steps(){
-  const o={};snaps.slice(1).forEach((s,i)=>{const b=snaps[i],k=iso(new Date((+D(b.date)+ +D(s.date))/2)).slice(0,7),v=net(s)-net(b);if(o[k]){o[k].v+=v;o[k].b=s.date}else o[k]={k,a:b.date,b:s.date,v}});
   // na początku roku (mniej niż 3 miesiące) domyślnie ostatnie 12 miesięcy
-  const G=Object.values(o),yr=x=>x.k.slice(0,4),Y=[...new Set(G.map(yr))].reverse(),many=Y.length>1;
+  const G=mchg(),yr=x=>x.k.slice(0,4),Y=[...new Set(G.map(yr))].reverse(),many=Y.length>1;
   const v=Y.includes(stYr)||many&&stYr==='12'?stYr:many&&G.filter(x=>yr(x)===Y[0]).length<3?'12':Y[0],l=v==='12'?G.slice(-12):G.filter(x=>yr(x)===v);
   $('stinfo').hidden=$('styr').hidden=!l.length;press('styr',[...(many?[['12','12 mies.']]:[]),...Y.map(y=>[y,y])],v);
   if(!l.length){$('steps').innerHTML='';$('stsum').textContent='Po dodaniu kolejnego stanu zobaczysz tu różnicę.';return}
@@ -423,6 +425,83 @@ function files(){
   $('sfiles').innerHTML=Object.entries(group((demo||packs).filter(p=>p.tx?.length),p=>p.acct)).map(([a,l])=>{const d=l.flatMap(p=>p.tx.map(x=>x.d)).sort();return`<li><span class="wl">${logo(acc.find(x=>x.id===a)||{name:l[0].name})}<span class="n">${esc(l[0].name)}<small>${d.length} ${plural(d.length,'transakcja','transakcje','transakcji')}, ${day(d[0])} – ${day(d.at(-1))}</small></span></span><button class="txt" data-del="${esc(a)}">Usuń</button></li>`}).join('');
 }
 
+/* zakładka Dane */
+function hub(){
+  const L=snaps.at(-1),n=snaps.length;$('t1').textContent=n?`${n} ${plural(n,'stan','stany','stanów')} kont`:'Jeszcze pusta';
+  $('t2').textContent=ui.backup?`Ostatnia: ${day(ui.backup)}`:'Nie masz jeszcze kopii';$('t3').textContent='Które konta rosną, a które tracą';$('t4').textContent='Majątek, wpływy i wydatki';
+}
+// zmiana konta w okresie, liczona od pierwszego znanego stanu
+const chg=(P,a)=>{const f=P.find(s=>a.id in s.values),e=P.at(-1);if(!f||!P.some(s=>s.values[a.id]))return null;const v0=f.values[a.id],v1=e.values[a.id]??0;return{a,v0,v1,d:v1-v0,s:sign(a),since:f.date,late:f!==P[0],gone:!(a.id in e.values),n:days(f.date,e.date)}};
+const avgM=(d,n)=>n>45?`, średnio ${sg(d/(n*864e5/MON),zl0)} na miesiąc`:'';
+// stany z podziałem na konta, na końcu bieżący
+const states=()=>{const det=snaps.filter(s=>s.values);if(!snaps.at(-1)?.values||!liveOn().length)return det;const N={...nowSnap(),id:'now',date:iso(new Date())};return[...(det.at(-1).date===N.date?det.slice(0,-1):det),N]};
+const F={p:'0',a:null,b:null,kind:'all',bank:'',show:'all',sort:'best'};
+function stats(){
+  const E=states(),ok=E.length>1,Z=E.at(-1),known=new Set(E.flatMap(s=>Object.keys(s.values)));$('qwait').hidden=ok;for(const i of['qf','qs1','qs2'])$(i).hidden=!ok;if(!ok)return;
+  const near=m=>{const d=D(Z.date),want=iso(new Date(d.getFullYear(),d.getMonth()-m,Math.min(d.getDate(),28))),x=E.slice(0,-1).reduce((x,s)=>Math.abs(days(s.date,want))<Math.abs(days(x.date,want))?s:x);return m===1||Math.abs(days(x.date,want))<=20?x:null};
+  const PS=[['1','1 mies.'],['3','3 mies.'],['6','6 mies.'],['12','Rok']].filter(([m])=>near(+m));if(+F.p&&!PS.some(p=>p[0]===F.p))F.p='0';
+  press('qper',[...PS,['0','Od początku'],['x','Wybierz daty']],F.p);
+  let i=0,j=E.length-1;if(+F.p)i=E.indexOf(near(+F.p));if(F.p==='x'){const x=E.findIndex(s=>s.id===F.a),y=E.findIndex(s=>s.id===F.b);i=x<0?0:x;j=y<0?E.length-1:y;if(i>j)[i,j]=[j,i];if(i===j)j<E.length-1?j++:i--}
+  const opt=(l,on)=>l.map(([k,t])=>`<option value="${esc(k)}"${k===on?' selected':''}>${esc(t)}</option>`).join(''),dl=l=>[...l].reverse().map(s=>[s.id,s.id==='now'?'Dziś':day(s.date)]);
+  $('qx').hidden=F.p!=='x';$('qa').innerHTML=opt(dl(E.slice(0,-1)),E[i].id);$('qb').innerHTML=opt(dl(E.slice(1)),E[j].id);
+  const kc=a=>CAT[a.cat]?a.cat:'inne',have=acc.filter(a=>known.has(a.id)),ks=Object.keys(CAT).filter(k=>have.some(a=>kc(a)===k)),bk=[...new Set(have.map(a=>a.inst).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));
+  if(CAT[F.kind]&&!ks.includes(F.kind))F.kind='all';if(!bk.includes(F.bank))F.bank='';
+  $('qkind').innerHTML=opt([['all','Wszystkie konta'],['ass','Aktywa'],['debt','Zobowiązania'],...ks.map(k=>[k,CAT[k][0]])],F.kind);$('qbank').innerHTML=opt([['','Wszystkie'],...bk.map(b=>[b,b])],F.bank);$('qshow').value=F.show;$('qsort').value=F.sort;
+  const P=E.slice(i,j+1),A=P[0],B=P.at(-1),X=have.filter(a=>(F.kind==='all'||(F.kind==='ass'?sign(a)>0:F.kind==='debt'?sign(a)<0:kc(a)===F.kind))&&(!F.bank||a.inst===F.bank));
+  // dawne stany mają zobowiązania tylko łącznie, więc nie da się ich wtedy rozdzielić na konta
+  const lump=A.debt!=null||B.debt!=null,owe=F.kind==='debt'||CAT[F.kind]?.[1]===-1,neg=X.some(a=>sign(a)<0),cut1=lump&&neg,drop=cut1&&X.some(a=>sign(a)>0);
+  const sum=s=>!F.bank&&['all','ass','debt'].includes(F.kind)?{all:net,ass:assets,debt}[F.kind](s):neg&&!drop&&s.debt!=null?null:(drop?X.filter(a=>sign(a)>0):X).reduce((t,a)=>t+(s.values[a.id]||0)*(owe?1:sign(a)),0);
+  const T=P.map(s=>({t:+D(s.date),d:s.date,v:sum(s)})).filter(q=>q.v!=null),q0=T[0],q1=T.at(-1);
+  $('qh').textContent=[F.kind==='all'?(F.bank?'':'Cały majątek'):F.kind==='ass'?'Aktywa':F.kind==='debt'?'Zobowiązania':CAT[F.kind][0],F.bank].filter(Boolean).join(', ');
+  const has=X.length&&T.length>1;$('qplot').hidden=!has;$('qnum').textContent=has?sg(q1.v-q0.v):'';$('qnum').className='num '+(has?cls((q1.v-q0.v)*(owe?-1:1)):'');
+  $('qtxt').textContent=!X.length?'Żadne konto nie pasuje do wybranych filtrów.':has?`Z ${zl(q0.v)} na ${zl(q1.v)}${pct(q1.v,q0.v)}. ${day(q0.d)} – ${day(q1.d)}${avgM(q1.v-q0.v,days(q0.d,q1.d))}.`:'W tym okresie jest za mało danych, żeby policzyć zmianę.';
+  if(has)chart($('qplot'),T,owe?-1:1);
+  const R=X.filter(a=>!(lump&&sign(a)<0)).map(a=>chg(P,a)).filter(Boolean);
+  if(cut1&&!F.bank&&(F.kind==='all'||F.kind==='debt'))R.push({v0:debt(A),v1:debt(B),d:debt(B)-debt(A),s:-1,since:A.date,n:days(A.date,B.date)});
+  const e=r=>Math.abs(r.d)<.005?0:r.d*r.s,rel=r=>r.v0>0?e(r)/r.v0:e(r)>0?1e9:e(r)<0?-1e9:0,up=R.filter(r=>e(r)>0).length,dn=R.filter(r=>e(r)<0).length;
+  $('qcnt').textContent=`Na plus: ${up}, na minus: ${dn}, bez zmian: ${R.length-up-dn}. Dotknij konta, aby zobaczyć jego wykres.`;
+  const l=R.filter(r=>F.show==='all'||(F.show==='up'?e(r)>0:e(r)<0)).sort({best:(a,b)=>e(b)-e(a),worst:(a,b)=>e(a)-e(b),pct:(a,b)=>rel(b)-rel(a),val:(a,b)=>b.v1-a.v1}[F.sort]),mx=Math.max(...l.map(r=>Math.abs(r.d)),1);
+  $('qlist').innerHTML=l.map(r=>{const c=cls(e(r)),g=r.a?'button':'div';return`<${g} class="sb strow"${r.a?` type="button" data-acc="${esc(r.a.id)}"`:''}><span class="t"><span class="wl">${r.a?logo(r.a):'<span class="lg" aria-hidden="true">−</span>'}<span>${esc(r.a?.name||'Zobowiązania razem')}</span></span><b class="${c}">${c?sg(r.d):'bez zmian'}${c&&r.v0>0?`<small>${pct(r.v1,r.v0).trim().replace(/[()]/g,'')}</small>`:''}</b></span><span class="track"><i style="width:${Math.abs(r.d)/mx*100}%;background:var(${c?'--'+c:'--line'})"></i></span><small>${r.late&&!r.n?`Pierwszy stan ${day(r.since)}: ${zl0(r.v1)}`:`Z ${zl0(r.v0)} na ${zl0(r.v1)}${r.late?`, od ${day(r.since)}`:''}${r.gone?', konto zamknięte':''}${c?avgM(r.d,r.n):''}`}.</small></${g}>`}).join('')||'<p class="mut">Żadne konto nie pasuje do wybranych filtrów.</p>';
+  const late=R.filter(r=>r.late&&r.v0>0);
+  $('qnote').textContent='Zmiana obejmuje wpłaty, wypłaty i zyski razem, bo aplikacja nie wie, co z tego jest zarobkiem.'+(late.length?` W tym okresie doszły: ${late.map(r=>r.a.name).join(', ')}. Tutaj liczę je od pierwszego stanu, a w sumie na górze razem z kwotą początkową.`:'')+(cut1&&!(!F.bank&&(F.kind==='all'||F.kind==='debt'))?' W tym okresie kredyty i karty są zapisane tylko jako jedna suma, więc nie da się ich tu pokazać osobno'+(drop?' i nie ma ich w wyniku.':'.'):'');
+}
+$('qper').onclick=e=>{const k=e.target.dataset.k;if(k){F.p=k;stats()}};for(const[i,k]of[['qkind','kind'],['qbank','bank'],['qshow','show'],['qsort','sort'],['qa','a'],['qb','b']])$(i).onchange=e=>{if(k==='a'||k==='b'){F.a=$('qa').value;F.b=$('qb').value}else F[k]=e.target.value;stats()};
+$('qlist').onclick=$('yout').onclick=e=>{const i=e.target.closest('[data-acc]')?.dataset.acc;if(i)view(i)};
+
+let yOn=null;
+function yearly(){
+  const now=iso(new Date()),cy=now.slice(0,4),TX=demo?[]:all,Y=[...new Set([...snaps.map(s=>s.date),...TX.map(x=>x.d)].map(d=>d.slice(0,4)))].sort().reverse();
+  press('yrs',Y.map(y=>[y,y]),'');$('yout').innerHTML='';$('yplot').hidden=true;
+  if(!Y.length){$('yhead').innerHTML='<p class="mut">Podsumowanie pojawi się, gdy dodasz stany kont albo wczytasz wyciągi.</p>';return}
+  // na początku roku ciekawsze jest podsumowanie poprzedniego
+  const y=Y.includes(yOn)?yOn:Y[0]===cy&&now.slice(5,7)<='02'&&Y[1]?Y[1]:Y[0];press('yrs',Y.map(v=>[v,v]),y);
+  // początek: stan z przełomu roku, a gdy go nie ma, pierwszy w roku; koniec: stan najbliższy 1 stycznia następnego roku
+  const j0=y+'-01-01',nx=(+y+1)+'-01-01',lim=(+y+1)+'-01-15',b=snaps.filter(s=>s.date<=j0&&s.date>=(y-1)+'-12-15').at(-1)||snaps.find(s=>s.date>=j0&&s.date<nx);
+  const C=snaps.filter(s=>b&&s.date>=b.date&&s.date>=j0&&s.date<=(y===cy?now:lim));let e=C.length?C.reduce((x,s)=>Math.abs(days(s.date,nx))<=Math.abs(days(x.date,nx))?s:x):null;
+  const lv=liveOn().map(x=>x[1].d).sort();if(e&&e===snaps.at(-1)&&lv.length&&lv.at(-1)<=lim)e={...nowSnap(),date:y===cy?now:lv.at(-1)};
+  const ok=b&&e&&b.date<e.date,d=ok?net(e)-net(b):0,sec=(t,h)=>`<section class="band"><h2>${t}</h2>${h}</section>`,li=(t,s,v,c='',x='')=>`<li><span class="n">${t}${s?`<small>${s}</small>`:''}</span><span class="v ${c}">${v}${x?`<small>${x}</small>`:''}</span></li>`,ul=l=>`<ul class="list yl" style="margin-top:12px">${l.join('')}</ul>`;
+  $('yhead').innerHTML=ok?`<p style="font-weight:600">Twój majątek ${d<0?'zmalał':'wzrósł'} o</p><p class="num ${cls(d)}">${zl(Math.abs(d))}<small style="font-size:.55em;letter-spacing:0;white-space:nowrap"> ${pct(net(e),net(b))}</small></p><p class="mut">Z ${zl(net(b))} na ${zl(net(e))}. ${day(b.date)} – ${e.date===now?'dziś':day(e.date)}.</p>`:`<p class="mut">${b?'W tym roku jest dopiero jeden stan kont, więc nie ma jeszcze z czym porównać.':'Nie ma stanów kont z tego roku.'}</p>`;
+  let out='',P=[];
+  if(ok){P=[...snaps.filter(s=>s.date>=b.date&&s.date<e.date),e];$('yplot').hidden=false;chart($('yplot'),P.map(s=>({t:+D(s.date),v:net(s)})))}
+  if(ok&&b.values&&e.values){const g=(s,k)=>{const o=sums(s);return k.reduce((t,c)=>t+(o[c]||0),0)};
+    out+=sec('Co się zmieniło w portfelu',ul([['Inwestycje i emerytura',['emerytura','obligacje','inwestycje']],['Konta i oszczędności',['gotowka']],['Nieruchomości',['nieruchomosci']],['Inne aktywa',['inne']]].map(([t,k])=>[t,g(b,k),g(e,k),1]).concat([['Zobowiązania',debt(b),debt(e),-1]]).filter(x=>x[1]||x[2]).map(([t,p,q,s])=>li(t,`z ${zl0(p)} na ${zl0(q)}`,sg(q-p,zl0),cls(Math.round(q-p)*s),pct(q,p).trim().replace(/[()]/g,''))))+'<p class="mut" style="margin-top:12px">Wpłaty i zyski są tu liczone razem.</p>')}
+  const X=TX.filter(x=>x.d.slice(0,4)===y),of=(l,c)=>-l.reduce((t,x)=>t+(x.cat===c?x.a:0),0);let dear=null;
+  if(X.length){const inc=-of(X,'wplywy'),sp=sumOut(X),sv=of(X,'oszcz'),ds=X.map(x=>x.d).sort(),bm=group(X,x=>x.mo),mo=Object.keys(bm),pay=X.filter(x=>isOut(x)&&x.a<0);
+    dear=mo.map(m=>[m,sumOut(bm[m])]).sort((a,b)=>b[1]-a[1]);
+    out+=sec('Wpływy i wydatki',`<div class="three" style="margin-top:14px">${[['Wpływy',inc],['Wydatki',sp],['Zostało',inc-sp]].map(([t,v])=>`<div><h3>${t}</h3><p class="num ${t==='Zostało'?cls(Math.round(v)):''}" style="font-size:clamp(20px,4.5vw,40px)">${zl0(v)}</p></div>`).join('')}</div>`+ul([...(sv>=1?[li('Odłożone i zainwestowane','przelewy na oszczędności i inwestycje',zl0(sv))]:[]),...(inc>0?[li('Część wpływów, która została','',n0.format((inc-sp)/inc*100)+'%',cls(inc-sp))]:[]),...(mo.length>1?[li('Średnie wydatki na miesiąc','',zl0(sp/Math.max(1,months(+ds[0].slice(8)>5?ds[0]:ds[0].slice(0,8)+'01',ds.at(-1).slice(0,7)===now.slice(0,7)?now:mEnd(ds.at(-1).slice(0,7))))))]:[])])+`<p class="mut" style="margin-top:12px">Policzone z wyciągów od ${day(ds[0])} do ${day(ds.at(-1))}.</p>`);
+    const ks=Object.keys(SC).filter(k=>SC[k][1]).map(k=>[k,SC[k][0],of(X,k)]).filter(x=>x[2]>=1).sort((a,b)=>b[2]-a[2]).slice(0,6),ms=Object.entries(group(X.filter(isOut),x=>x.m)).map(([m,l])=>[m,m,sumOut(l),`${l.length} ${plural(l.length,'płatność','płatności','płatności')}`]).filter(x=>x[2]>=1).sort((a,b)=>b[2]-a[2]).slice(0,5),top=pay.sort((a,b)=>a.a-b.a)[0];
+    if(ks.length)out+=sec('Na co poszło najwięcej',`<div class="cols"><div class="bars">${bars(ks.map(([k,t,v])=>[k,t,v,`${n0.format(v/sp*100)}% wydatków`]),ks[0][2])}</div><div><h3 style="margin-bottom:12px">Najwięcej zapłacone u</h3><div class="bars">${bars(ms,ms[0]?.[2]||1)}</div></div></div>`+(top?`<p style="margin-top:20px"><b>Największa pojedyncza płatność:</b> ${zl(-top.a)}, ${esc(top.m)}, ${day(top.d)}.</p>`:''))
+  }else out+=sec('Wpływy i wydatki',`<p class="mut" style="margin-bottom:14px">${demo?'W Wydatkach jest teraz włączony przykład. Zakończ go, aby zobaczyć swoje dane.':'Nie ma wyciągów z tego roku. Wczytaj je w Wydatkach, a zobaczysz tu wpływy i najwyższe wydatki.'}</p><a class="btn" href="#wydatki">Przejdź do Wydatków</a>`);
+  const G=ok?mchg().filter(x=>x.k.slice(0,4)===y&&x.a>=b.date).sort((a,b)=>b.v-a.v):[],R=ok&&P.every(s=>s.values)?acc.map(a=>chg(P,a)).filter(r=>r&&!(r.s<0&&(b.debt!=null||e.debt!=null))&&Math.abs(r.d)>=1).sort((a,b)=>b.d*b.s-a.d*a.s):[],nm=k=>mName.format(mD(k)),rec=[];
+  if(G.length>1){rec.push(li('Najlepszy miesiąc',nm(G[0].k),sg(G[0].v,zl0),cls(G[0].v)));rec.push(li('Najsłabszy miesiąc',nm(G.at(-1).k),sg(G.at(-1).v,zl0),cls(G.at(-1).v)))}
+  if(dear?.length>1)rec.push(li('Najdroższy miesiąc',nm(dear[0][0]),zl0(dear[0][1])),li('Najtańszy miesiąc',nm(dear.at(-1)[0]),zl0(dear.at(-1)[1])));
+  const r0=R[0],r1=R.at(-1),from=r=>esc(r.a.name)+(r.late?`, od ${day(r.since)}`:'');
+  if(r0&&r0.d*r0.s>0)rec.push(li('Konto, które najwięcej zyskało',from(r0),sg(r0.d,zl0),'up'));if(r1&&r1.d*r1.s<0)rec.push(li('Konto, które najwięcej straciło',from(r1),sg(r1.d,zl0),'down'));
+  if(rec.length)out+=sec('Rekordy roku',ul(rec));
+  $('yout').innerHTML=out;
+}
+$('yrs').onclick=e=>{const k=e.target.dataset.k;if(k){yOn=k;yearly()}};
+
 /* import */
 const slug=s=>norm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'inne';
 async function pick(fl){
@@ -582,11 +661,11 @@ $('vsave').onclick=async()=>{const id=V,v=num($('vnew').value),was=live[id]&&{..
 $('vd').querySelector('form').onsubmit=e=>{e.preventDefault();if(!$('vup').hidden&&!$('vsave').disabled)$('vsave').onclick()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()}); // po północy data „dziś” ma się zmienić
 $('vedit').onclick=()=>{$('vd').close();openAcc(V)};
-for(const b of[$('plot'),$('vplot')]){b.addEventListener('pointermove',hover);b.addEventListener('pointerdown',hover);b.addEventListener('pointerleave',leave)}
+for(const b of[$('plot'),$('vplot'),$('qplot'),$('yplot')]){b.addEventListener('pointermove',hover);b.addEventListener('pointerdown',hover);b.addEventListener('pointerleave',leave)}
 $('copy').onclick=async()=>{const f=v=>v==null?'':String(v).replace('.',','),q=s=>'"'+s.replace(/"/g,'""')+'"';
   const csv=[['Data','Wartość netto','Zobowiązania razem',...acc.map(a=>a.name)].map(q).join(';'),...snaps.map(s=>[s.date,f(net(s).toFixed(2)),f(s.values&&debt(s).toFixed(2)),...acc.map(a=>f(s.values?.[a.id]))].join(';'))].join('\n');
   try{await navigator.clipboard.writeText(csv);toast('Skopiowano. Wklej do Excela lub Arkuszy.')}catch{toast('Przeglądarka nie pozwoliła skopiować')}};
-const ro=new ResizeObserver(draw);ro.observe($('plot'));
+const ro=new ResizeObserver(draw);ro.observe($('plot'));addEventListener('resize',()=>{if(tab==='statystyki'||tab==='rok')render()});
 
 /* ustawienia: wygląd */
 const SKIN={zolty:['Żółty','#ffe600'],blekit:['Błękit','#9ccaff'],turkus:['Turkus','#6fe5dc'],lawenda:['Lawenda','#c8b6ff'],roz:['Róż','#ffb3d0']},MODE={auto:'Jak w telefonie',light:'Jasny',dark:'Ciemny'},WAIT={0:'Od razu',1:'Po minucie',5:'Po 5 minutach'};
@@ -598,8 +677,10 @@ async function setLook(p){const old=ui;look({...ui,...p});render();try{await db.
 function settings(){
   $('title').textContent='Ustawienia';press('modes',Object.entries(MODE),ui.mode);
   $('skins').innerHTML=Object.entries(SKIN).map(([k,[t,c]])=>`<button type="button" data-k="${k}" aria-pressed="${k===ui.skin}"><i style="--s:${c}"></i>${t}</button>`).join('');
-  $('lockinfo').textContent=lock?'Blokada jest włączona.':'Blokada jest wyłączona.';$('lockset').textContent=lock?'Zmień PIN':'Ustaw PIN';$('lockoff').hidden=$('waitw').hidden=!lock;$('facew').hidden=!hasFace;$('faceset').hidden=!lock;$('faceset').textContent=lock?.face?'Wyłącz Face ID':'Włącz Face ID';$('faceinfo').textContent=!lock?'Najpierw ustaw PIN. Będzie zapasem, gdy telefon Cię nie rozpozna.':lock.face?'Aplikacja odblokowuje się Face ID.':'Odblokowuj aplikację twarzą zamiast PIN-em.';press('waits',Object.entries(WAIT),ui.wait);$('hushc').checked=hush;$('bexp').hidden=!dl;
-  $('blast').textContent=!dl?'':ui.backup?`Ostatni eksport: ${day(ui.backup)}.`:'Nie masz jeszcze żadnej kopii.';
+  $('lockinfo').textContent=lock?'Blokada jest włączona.':'Blokada jest wyłączona.';$('lockset').textContent=lock?'Zmień PIN':'Ustaw PIN';$('lockoff').hidden=$('waitw').hidden=!lock;$('facew').hidden=!hasFace;$('faceset').hidden=!lock;$('faceset').textContent=lock?.face?'Wyłącz Face ID':'Włącz Face ID';$('faceinfo').textContent=!lock?'Najpierw ustaw PIN. Będzie zapasem, gdy telefon Cię nie rozpozna.':lock.face?'Aplikacja odblokowuje się Face ID.':'Odblokowuj aplikację twarzą zamiast PIN-em.';press('waits',Object.entries(WAIT),ui.wait);$('hushc').checked=hush;
+}
+function kopia(){$('bexp').hidden=!dl;
+  $('blast').textContent=!dl?'':ui.backup?`Ostatnia kopia: ${day(ui.backup)}.`:'Nie masz jeszcze żadnej kopii.';
 }
 $('modes').onclick=e=>{const k=e.target.dataset.k;if(k)setLook({mode:k})};$('skins').onclick=e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(k)setLook({skin:k})};
 $('waits').onclick=e=>{const k=e.target.dataset.k;if(k)setLook({wait:k})};

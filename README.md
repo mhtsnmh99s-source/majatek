@@ -10,7 +10,7 @@ Wszystkie dane są zapisywane tylko w pamięci telefonu. W tym repozytorium jest
 2. Udostępnij → Do ekranu początkowego → Dodaj.
 3. Otwórz aplikację z nowej ikony i dopiero tam wpisz lub zaimportuj dane.
 
-Usunięcie ikony kasuje dane, więc regularnie rób kopię w Ustawieniach.
+Usunięcie ikony kasuje dane, więc regularnie rób kopię w zakładce Dane.
 
 ## Zmiany w kodzie
 

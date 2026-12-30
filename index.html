@@ -35,7 +35,7 @@
 
 <main id="main" hidden>
 <div data-tab="pulpit">
-<section class="band" id="remindw" hidden><div id="remind"><p id="remindt"></p><a href="#ustawienia" style="color:inherit;font-weight:600;padding:10px 0">Zrób kopię</a></div></section>
+<section class="band" id="remindw" hidden><div id="remind"><p id="remindt"></p><a href="#kopia" style="color:inherit;font-weight:600;padding:10px 0">Zrób kopię</a></div></section>
 <section class="band"><div class="two" id="ad2"></div></section>
 <section class="band"><h2>Zmiana miesiąc po miesiącu</h2><div class="seg" id="styr" role="group" aria-label="Rok lub okres"></div><p id="stsum"></p><div class="stp" id="steps" role="group" aria-label="Zmiana w kolejnych miesiącach"></div><p id="stinfo" aria-live="polite"></p></section>
 </div>
@@ -56,13 +56,7 @@
   <div id="waitw" style="display:grid;gap:10px;justify-items:start"><h3>Blokuj po wyjściu z aplikacji</h3><div class="seg" id="waits" role="group" aria-label="Kiedy blokować"></div></div>
   <p class="mut">PIN zasłania dane przed kimś, kto weźmie do ręki Twój telefon. Po 5 pomyłkach trzeba poczekać, za każdym razem dłużej.</p>
   <div id="facew" style="display:grid;gap:10px;justify-items:start"><h3>Face ID</h3><p id="faceinfo"></p><button type="button" id="faceset"></button></div></div></section>
-<section class="band"><div class="set"><h2>Kopia zapasowa</h2>
-  <p>Jeden plik ze wszystkim: konta, stany, wydatki, warunki promocji ze zdjęciami i wygląd. Bez PIN-u.</p>
-  <div class="row"><button class="main" id="bexp">Eksportuj dane</button><button id="bimp">Importuj kopię</button><input type="file" id="bfile" accept=".json,application/json" hidden aria-label="Plik z kopią zapasową"></div>
-  <p id="bmsg" role="status" hidden></p><p class="mut" id="blast"></p>
-  <p class="mut">Przy eksporcie możesz zaszyfrować plik hasłem. Warto to zrobić, bo są w nim wszystkie Twoje finanse.</p>
-  <h3>Zmieniasz telefon?</h3><p>Zrób tu eksport i zapisz plik w iCloud Drive. Na nowym telefonie otwórz tę samą stronę, dodaj ją do ekranu początkowego i wybierz „Importuj kopię”.</p>
-  <p><b>Dane są tylko w tym telefonie.</b> Usunięcie ikony aplikacji, zgubienie lub awaria telefonu kasuje je na zawsze, więc rób kopię co miesiąc.</p></div></section>
+<section class="band"><div class="set"><h2>Kopia zapasowa</h2><p>Kopię zrobisz i wgrasz w zakładce Dane.</p><a class="btn" href="#kopia">Przejdź do kopii</a></div></section>
 <section class="band"><div class="set"><h2>Usuń wszystkie dane</h2><p>Kasuje z telefonu konta, stany, wydatki, notatki, zdjęcia i PIN. Nie da się tego cofnąć.</p><button type="button" id="wipe">Usuń wszystkie dane</button></div></section>
 </div>
 <div data-tab="struktura">
@@ -75,10 +69,38 @@
   <p class="mut">Dotknij konta, aby zobaczyć jego wykres.</p>
   <div class="cols" id="accs" style="margin-top:0"></div>
 </section>
-<section class="band" data-tab="historia">
+<section class="band" data-tab="dane"><h2>Dane</h2><div class="tiles">
+<a class="tile" href="#historia"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1-8.500 6M3 4v5h5M12 7.500V12l3 2"/></svg><span><b>Historia</b><small id="t1"></small></span></a>
+<a class="tile" href="#kopia"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.500-3.200 7.800-8 9-4.800-1.200-8-4.500-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></svg><span><b>Kopia zapasowa</b><small id="t2"></small></span></a>
+<a class="tile" href="#statystyki"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6.500 20v-7M12 20V4M17.500 20v-10"/></svg><span><b>Statystyki</b><small id="t3"></small></span></a>
+<a class="tile" href="#rok"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4"/></svg><span><b>Podsumowanie roku</b><small id="t4"></small></span></a>
+</div></section>
+<section class="band" data-tab="historia"><a class="back" href="#dane"><svg class="ico" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 3L3 10l7 7"/></svg>Dane</a>
   <div class="row"><h2>Historia</h2><button id="copy">Kopiuj jako CSV</button></div>
   <ul class="list" id="hist" style="margin-top:12px"></ul>
 </section>
+<div data-tab="kopia">
+<section class="band"><a class="back" href="#dane"><svg class="ico" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 3L3 10l7 7"/></svg>Dane</a><div class="set"><h2>Kopia zapasowa</h2>
+  <p><b>Dane są tylko w tym telefonie.</b> Kopia chroni je, gdy zmienisz, zgubisz lub zepsujesz telefon albo usuniesz ikonę aplikacji. Rób ją co miesiąc.</p>
+  <h3>Zapisz dane</h3><p>Powstanie jeden plik ze wszystkim: konta, stany, wydatki, warunki promocji ze zdjęciami i wygląd. Bez PIN-u. Ustaw hasło, bo są w nim wszystkie Twoje finanse.</p>
+  <button class="main" id="bexp">Zrób kopię zapasową</button><p class="mut" id="blast"></p>
+  <h3>Przywróć dane</h3><p>Wybierz plik kopii, np. na nowym telefonie. Zastąpi on dane, które są teraz w aplikacji.</p>
+  <button id="bimp">Wgraj kopię</button><input type="file" id="bfile" accept=".json,application/json" hidden aria-label="Plik z kopią zapasową">
+  <p id="bmsg" role="status" hidden></p></div></section>
+<section class="band"><div class="set"><h2>Zmieniasz telefon?</h2><ol class="ol"><li>Na starym telefonie zrób kopię i zapisz plik w iCloud Drive.</li><li>Na nowym otwórz w Safari tę samą stronę i dodaj ją do ekranu początkowego.</li><li>Otwórz aplikację z ikony, wejdź w Dane, Kopia zapasowa i wgraj plik.</li></ol></div></section>
+</div>
+<div data-tab="statystyki">
+<section class="band"><a class="back" href="#dane"><svg class="ico" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 3L3 10l7 7"/></svg>Dane</a><h2>Statystyki</h2><p class="mut" id="qwait" hidden>Statystyki pojawią się, gdy dodasz co najmniej dwa stany z podziałem na konta.</p>
+ <div id="qf"><div class="seg" id="qper" role="group" aria-label="Okres"></div>
+  <div class="two qg" id="qx"><label>Od<select id="qa"></select></label><label>Do<select id="qb"></select></label></div>
+  <div class="two qg"><label>Rodzaj<select id="qkind"></select></label><label>Bank<select id="qbank"></select></label><label>Pokaż<select id="qshow"><option value="all">Wszystkie</option><option value="up">Tylko na plus</option><option value="down">Tylko na minus</option></select></label><label>Kolejność<select id="qsort"><option value="best">Najpierw zyski</option><option value="worst">Najpierw straty</option><option value="pct">Najwyższy %</option><option value="val">Najwyższy stan</option></select></label></div></div></section>
+<section class="band" id="qs1"><h2 id="qh"></h2><p class="num" id="qnum"></p><p class="mut" id="qtxt"></p><div class="plot box" id="qplot"><svg role="img" aria-label="Wykres wybranych kont razem"></svg><div class="tip" hidden></div></div></section>
+<section class="band" id="qs2"><h2>Konto po koncie</h2><p class="mut" id="qcnt"></p><div class="bars" id="qlist" style="margin-top:20px"></div><p class="mut" id="qnote" style="margin-top:20px"></p></section>
+</div>
+<div data-tab="rok">
+<section class="band"><a class="back" href="#dane"><svg class="ico" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 3L3 10l7 7"/></svg>Dane</a><h2>Podsumowanie roku</h2><div class="seg" id="yrs" role="group" aria-label="Rok"></div><div id="yhead" style="margin-top:20px"></div><div class="plot box" id="yplot"><svg role="img" aria-label="Majątek w wybranym roku"></svg><div class="tip" hidden></div></div></section>
+<div id="yout"></div>
+</div>
 <div data-tab="wydatki"><div id="sbody" hidden>
 <section class="band"><div class="three" id="sflow"></div><p class="mut" id="sflown" style="margin-top:12px"></p></section>
 <section class="band"><h2>Na co idą pieniądze</h2><p class="mut">Dotknij kategorii, aby zobaczyć jej płatności.</p><div class="bars" id="scats" style="margin-top:20px"></div></section>
@@ -99,7 +121,7 @@
 <a href="#struktura"><svg viewBox="0 0 24 24"><path d="M20.5 14.5A9 9 0 1 1 9.500 3.500V14.500zM14 3a8 8 0 0 1 7 7h-7z"/></svg>Struktura</a>
 <a href="#zmiany"><svg viewBox="0 0 24 24"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>Zmiany</a>
 <a href="#wydatki"><svg viewBox="0 0 24 24"><path d="M5 3v18l2.500-1.800L10 21l2-1.800L14 21l2.500-1.800L19 21V3l-2.500 1.500L14 3l-2 1.500L10 3 7.500 4.500zM9 9h6M9 13.500h6"/></svg>Wydatki</a>
-<a href="#historia"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-8.500 6M3 4v5h5M12 7.500V12l3 2"/></svg>Historia</a>
+<a href="#dane"><svg viewBox="0 0 24 24"><path d="M4 4h6.500v6.500H4zM13.500 4H20v6.500h-6.500zM4 13.500h6.500V20H4zM13.500 13.500H20V20h-6.500z"/></svg>Dane</a>
 </nav>
 
 <dialog id="vd" aria-labelledby="vh"><form method="dialog">
