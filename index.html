@@ -57,7 +57,7 @@
   <p class="mut">PIN zasłania dane przed kimś, kto weźmie do ręki Twój telefon. Po 5 pomyłkach trzeba poczekać, za każdym razem dłużej.</p>
   <div id="facew" style="display:grid;gap:10px;justify-items:start"><h3>Face ID</h3><p id="faceinfo"></p><button type="button" id="faceset"></button></div></div></section>
 <section class="band"><div class="set"><h2>Kopia zapasowa</h2><p>Kopię zrobisz i wgrasz w zakładce Dane.</p><a class="btn" href="#kopia">Przejdź do kopii</a></div></section>
-<section class="band"><div class="set"><h2>Usuń wszystkie dane</h2><p>Kasuje z telefonu konta, stany, wpłaty, wydatki, notatki, zdjęcia i PIN. Nie da się tego cofnąć.</p><button type="button" id="wipe">Usuń wszystkie dane</button></div></section>
+<section class="band"><div class="set"><h2>Usuń wszystkie dane</h2><p>Kasuje z telefonu konta, stany, wydatki, notatki, zdjęcia i PIN. Nie da się tego cofnąć.</p><button type="button" id="wipe">Usuń wszystkie dane</button></div></section>
 </div>
 <div data-tab="struktura">
 <section class="band"><h2>Z czego się składa</h2><p class="mut" id="strinfo"></p>
@@ -82,7 +82,7 @@
 <div data-tab="kopia">
 <section class="band"><a class="back" href="#dane"><svg class="ico" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 3L3 10l7 7"/></svg>Dane</a><div class="set"><h2>Kopia zapasowa</h2>
   <p><b>Dane są tylko w tym telefonie.</b> Kopia chroni je, gdy zmienisz, zgubisz lub zepsujesz telefon albo usuniesz ikonę aplikacji. Rób ją co miesiąc.</p>
-  <h3>Zapisz dane</h3><p>Powstanie jeden plik ze wszystkim: konta, stany, wpłaty, wydatki, warunki promocji ze zdjęciami i wygląd. Bez PIN-u. Ustaw hasło, bo są w nim wszystkie Twoje finanse.</p>
+  <h3>Zapisz dane</h3><p>Powstanie jeden plik ze wszystkim: konta, stany, wydatki, warunki promocji ze zdjęciami i wygląd. Bez PIN-u. Ustaw hasło, bo są w nim wszystkie Twoje finanse.</p>
   <button class="main" id="bexp">Zrób kopię zapasową</button><p class="mut" id="blast"></p>
   <h3>Przywróć dane</h3><p>Wybierz plik kopii, np. na nowym telefonie. Zastąpi on dane, które są teraz w aplikacji.</p>
   <button id="bimp">Wgraj kopię</button><input type="file" id="bfile" accept=".json,application/json" hidden aria-label="Plik z kopią zapasową">
@@ -93,8 +93,8 @@
 <section class="band"><a class="back" href="#dane"><svg class="ico" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 3L3 10l7 7"/></svg>Dane</a><h2>Statystyki</h2><p class="mut" id="qwait" hidden>Statystyki pojawią się, gdy dodasz co najmniej dwa stany z podziałem na konta.</p>
  <div id="qf"><div class="seg" id="qper" role="group" aria-label="Okres"></div>
   <div class="two qg" id="qx"><label>Od<select id="qa"></select></label><label>Do<select id="qb"></select></label></div>
-  <div class="two qg"><label>Rodzaj<select id="qkind"></select></label><label>Bank<select id="qbank"></select></label><label>Pokaż<select id="qshow"><option value="all">Wszystkie</option><option value="up">Tylko na plus</option><option value="down">Tylko na minus</option></select></label><label>Kolejność<select id="qsort"><option value="best">Najpierw wzrosty</option><option value="worst">Najpierw spadki</option><option value="gain">Zysk bez wpłat</option><option value="pct">Najwyższy %</option><option value="val">Najwyższy stan</option></select></label></div></div></section>
-<section class="band" id="qs1"><h2 id="qh"></h2><p class="num" id="qnum"></p><p class="mut" id="qtxt"></p><div class="three" id="qg" style="margin-top:16px;max-width:640px"></div><p class="mut" id="qgt" style="margin-top:8px"></p><div class="plot box" id="qplot"><svg role="img" aria-label="Wykres wybranych kont razem"></svg><div class="tip" hidden></div></div></section>
+  <div class="two qg"><label>Rodzaj<select id="qkind"></select></label><label>Bank<select id="qbank"></select></label><label>Pokaż<select id="qshow"><option value="all">Wszystkie</option><option value="up">Tylko na plus</option><option value="down">Tylko na minus</option></select></label><label>Kolejność<select id="qsort"><option value="best">Najpierw zyski</option><option value="worst">Najpierw straty</option><option value="pct">Najwyższy %</option><option value="val">Najwyższy stan</option></select></label></div></div></section>
+<section class="band" id="qs1"><h2 id="qh"></h2><p class="num" id="qnum"></p><p class="mut" id="qtxt"></p><div class="plot box" id="qplot"><svg role="img" aria-label="Wykres wybranych kont razem"></svg><div class="tip" hidden></div></div></section>
 <section class="band" id="qs2"><h2>Konto po koncie</h2><p class="mut" id="qcnt"></p><div class="bars" id="qlist" style="margin-top:20px"></div><p class="mut" id="qnote" style="margin-top:20px"></p></section>
 </div>
 <div data-tab="rok">
@@ -129,14 +129,6 @@
   <div><p class="num" id="vv"></p><p id="vt"></p></div>
   <button type="button" class="main" id="vset" style="justify-self:start">Zaktualizuj stan</button>
   <div id="vup" hidden><label><span id="vupt"></span><input id="vnew" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label><p class="mut">Zmieni się tylko to konto. Punkt na głównym wykresie dodaje dopiero stan wszystkich kont.</p><p class="err" id="verr" role="alert" hidden></p><div class="row" style="justify-content:flex-start"><button type="button" class="main" id="vsave">Zapisz</button><button type="button" class="txt" id="vno">Anuluj</button></div></div>
-  <div id="vf"><h3>Wpłaty i zysk</h3><div class="three" id="vfs"></div><p class="mut" id="vft"></p>
-    <p id="vfm" role="status" hidden><span></span> <button type="button" class="txt" id="vfu">Cofnij</button></p>
-    <button type="button" id="vfa" style="justify-self:start">Dodaj wpłatę</button>
-    <div id="vfw" hidden><div class="seg" id="vfk" role="group" aria-label="Rodzaj"></div>
-      <div class="two" style="gap:12px"><label>Kwota, zł<input id="vfv" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label><label>Data<input type="date" id="vfd"></label></div>
-      <label class="chk" id="vfrw"><input type="checkbox" id="vfr"><span id="vfrt"></span></label>
-      <p class="err" id="vfe" role="alert" hidden></p><div class="row" style="justify-content:flex-start"><button type="button" class="main" id="vfs1">Zapisz</button><button type="button" class="txt" id="vfn">Anuluj</button></div></div>
-    <details id="vfx"><summary id="vfc"></summary><ul class="list yl" id="vfl"></ul></details></div>
   <button type="button" id="vnote"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9.500 17.500l6-6M10 12.200h.1M15 16.800h.1"/></svg><span>Warunki promocji<small id="vnotet"></small></span><svg class="ico" viewBox="0 0 12 20" aria-hidden="true"><path d="M2 3l7 7-7 7"/></svg></button>
   <div class="plot" id="vplot"><svg role="img" aria-label="Wykres stanu konta"></svg><div class="tip" hidden></div></div>
   <ul class="list" id="vl"></ul>

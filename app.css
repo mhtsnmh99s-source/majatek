@@ -121,5 +121,3 @@ html.cover body{visibility:hidden}
 .qg{gap:12px;max-width:640px;margin-top:14px}
 .strow .t{align-items:center}.strow .wl{gap:10px}.strow .wl>span:last-child{font-weight:600;overflow-wrap:anywhere;line-height:1.25}.strow .t b{text-align:right}.strow .t b small{font-weight:500;color:inherit;margin:0}
 .yl{max-width:640px}.yl li{grid-template-columns:minmax(0,1fr) auto}
-#vf{display:grid;gap:10px}#vfw{display:grid;gap:12px;background:var(--soft);border-radius:8px;padding:14px}#vfw .seg button[aria-pressed=false]{background:none}#vfw input[type=date]{-webkit-appearance:none;appearance:none}#vfw input::-webkit-date-and-time-value{text-align:left}#vfw .chk input{margin:0}
-.g3{font-size:clamp(18px,4.6vw,26px)!important;white-space:nowrap}#vfm .txt{min-height:32px}

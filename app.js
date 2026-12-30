@@ -16,14 +16,14 @@ const day=s=>fd.format(D(s)), MON=30.4375*864e5;
 const days=(a,b)=>Math.round((D(b)-D(a))/864e5);
 const plural=(n,a,b,c)=>n===1?a:(n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?b:c);
 
-let live={},flows={},db=null,acc=null,snaps=null,range=0,what='net',tab='pulpit',cmpId=null,cmpTo=null,V=null,notes=null,blobs=null,lock,locked=false,ui={},dl=null,N=null,S=null,A=null,timer;
+let live={},db=null,acc=null,snaps=null,range=0,what='net',tab='pulpit',cmpId=null,cmpTo=null,V=null,notes=null,blobs=null,lock,locked=false,ui={},dl=null,N=null,S=null,A=null,timer;
 const byId=()=>Object.fromEntries(acc.map(a=>[a.id,a]));
 const part=(s,sn)=>{const M=byId();return Object.entries(s.values||{}).reduce((t,[k,v])=>t+(M[k]&&sign(M[k])===sn?v:0),0)};
 const debt=s=>part(s,-1)+(+s.debt||0), assets=s=>part(s,1); // debt: zobowiązania znane tylko łącznie
 const net=s=>s.values?assets(s)-debt(s):+s.net||0;
 // bieżący stan: ostatni stan wszystkich kont z późniejszymi zmianami pojedynczych kont (live: {id:{v,d}})
 const liveOn=()=>{const L=snaps.at(-1),M=byId();return L?.values?Object.entries(live).filter(([k,x])=>M[k]&&x.d>=L.date&&!(L.debt!=null&&sign(M[k])<0)):[]};
-const nowSnap=()=>{const L=snaps.at(-1);return L?.values?{...L,cur:1,values:{...L.values,...Object.fromEntries(liveOn().map(([k,x])=>[k,x.v]))}}:L};
+const nowSnap=()=>{const L=snaps.at(-1);return L?.values?{...L,values:{...L.values,...Object.fromEntries(liveOn().map(([k,x])=>[k,x.v]))}}:L};
 const TABS={pulpit:'Mój majątek',zmiany:'Zmiany',struktura:'Struktura',konta:'Konta',historia:'Historia',dane:'Dane',kopia:'Kopia zapasowa',statystyki:'Statystyki',rok:'Podsumowanie roku',wydatki:'Wydatki',ustawienia:'Ustawienia'};
 const SUB=['historia','kopia','statystyki','rok'];
 const press=(id,l,on)=>$(id).innerHTML=l.map(([k,t])=>`<button data-k="${k}" aria-pressed="${k===on}">${t}</button>`).join('');
@@ -103,7 +103,7 @@ function view(id){
   const nt=notes?.[id];$('vnote').hidden=!notes||!(a.cat==='gotowka'||nt);
   $('vnotet').textContent=nt?[String(nt.text||'').trim().split('\n')[0],photosOf(nt).length&&`zdjęcia: ${photosOf(nt).length}`].filter(Boolean).join(', '):'Dodaj notatkę lub zdjęcie';
   const lump=snaps.at(-1)?.debt!=null&&s<0;$('vupt').textContent=s<0?'Ile zostało do spłaty, zł':'Stan na dziś, zł';
-  if(!$('vd').open){$('vup').hidden=true;$('vfw').hidden=$('vfm').hidden=true;$('vfx').open=false;$('vd').showModal();$('vd').scrollTop=0}$('vset').hidden=a.hidden||lump||!$('vup').hidden;flowBox(a);chart($('vplot'),P,s);
+  if(!$('vd').open){$('vup').hidden=true;$('vd').showModal();$('vd').scrollTop=0}$('vset').hidden=a.hidden||lump||!$('vup').hidden;chart($('vplot'),P,s);
 }
 // okres między stanami należy do miesiąca, w którym wypada jego środek; kilka stanów w miesiącu sumuje się
 let stOn=null,stYr=null;const OD=['stycznia','lutego','marca','kwietnia','maja','czerwca','lipca','sierpnia','września','października','listopada','grudnia'];
@@ -431,15 +431,11 @@ function hub(){
   $('t2').textContent=ui.backup?`Ostatnia: ${day(ui.backup)}`:'Nie masz jeszcze kopii';$('t3').textContent='Jak przyrastają Twoje inwestycje';$('t4').textContent='Majątek, wpływy i wydatki';
 }
 // zmiana konta w okresie, liczona od pierwszego znanego stanu
-// flows: {id:{list:[{d,v}]}}, v<0 to wypłata. Wpłata z dnia stanu jest już w tym stanie, więc liczą się późniejsze niż pierwszy stan.
-const INV=['emerytura','obligacje','inwestycje'],flowsOf=a=>INV.includes(a.cat)&&flows[a.id]?.list||[];
-const lastD=(e,id)=>e.cur?liveOn().find(x=>x[0]===id)?.[1].d||snaps.at(-1).date:e.date;
-function earn(a,r,to){const all=flowsOf(a);if(!all.length||r.gone||r.since>=to)return{};const l=all.filter(x=>x.d>r.since&&x.d<=to),dep=l.reduce((t,x)=>t+x.v,0),n=days(r.since,to),base=r.v0+l.reduce((t,x)=>t+x.v*days(x.d,to)/n,0);return{ok:1,dep,g:r.d-dep,base}} // base: średnio zaangażowane pieniądze
-const three=(dep,g,base)=>[['Wpłaty',zl0(dep),''],['Zysk',sg(g,zl0),cls(Math.round(g))],['Zwrot',base>0?sg(g/base*100,x=>n1.format(x)+'%'):'–',cls(Math.round(g))]].map(([t,v,c])=>`<div><h3>${t}</h3><p class="num g3 ${c}">${v}</p></div>`).join('');
-const chg=(P,a)=>{const f=P.find(s=>a.id in s.values),e=P.at(-1);if(!f||!P.some(s=>s.values[a.id]))return null;const v0=f.values[a.id],v1=e.values[a.id]??0;const r={a,v0,v1,d:v1-v0,s:sign(a),since:f.date,late:f!==P[0],gone:!(a.id in e.values),n:days(f.date,e.date)};return{...r,e:earn(a,r,lastD(e,a.id))}};
+const chg=(P,a)=>{const f=P.find(s=>a.id in s.values),e=P.at(-1);if(!f||!P.some(s=>s.values[a.id]))return null;const v0=f.values[a.id],v1=e.values[a.id]??0;return{a,v0,v1,d:v1-v0,s:sign(a),since:f.date,late:f!==P[0],gone:!(a.id in e.values),n:days(f.date,e.date)}};
 const avgM=(d,n)=>n>45?`, średnio ${sg(d/(n*864e5/MON),zl0)} na miesiąc`:'';
 // stany z podziałem na konta, na końcu bieżący
 const states=()=>{const det=snaps.filter(s=>s.values);if(!snaps.at(-1)?.values||!liveOn().length)return det;const N={...nowSnap(),id:'now',date:iso(new Date())};return[...(det.at(-1).date===N.date?det.slice(0,-1):det),N]};
+const INV=['emerytura','obligacje','inwestycje'];
 const F={p:'0',a:null,b:null,kind:'inv',bank:'',show:'all',sort:'best'};
 function stats(){
   const E=states(),ok=E.length>1,Z=E.at(-1),known=new Set(E.flatMap(s=>Object.keys(s.values)));$('qwait').hidden=ok;for(const i of['qf','qs1','qs2'])$(i).hidden=!ok;if(!ok)return;
@@ -465,12 +461,10 @@ function stats(){
   if(cut1&&!F.bank&&(F.kind==='all'||F.kind==='debt'))R.push({v0:debt(A),v1:debt(B),d:debt(B)-debt(A),s:-1,since:A.date,n:days(A.date,B.date)});
   const e=r=>Math.abs(r.d)<.005?0:r.d*r.s,rel=r=>r.v0>0?e(r)/r.v0:e(r)>0?1e9:e(r)<0?-1e9:0,up=R.filter(r=>e(r)>0).length,dn=R.filter(r=>e(r)<0).length;
   $('qcnt').textContent=`Na plus: ${up}, na minus: ${dn}, bez zmian: ${R.length-up-dn}. Dotknij konta, aby zobaczyć jego wykres.`;
-  const l=R.filter(r=>F.show==='all'||(F.show==='up'?e(r)>0:e(r)<0)).sort({best:(a,b)=>e(b)-e(a),worst:(a,b)=>e(a)-e(b),pct:(a,b)=>rel(b)-rel(a),val:(a,b)=>b.v1-a.v1,gain:(a,b)=>(b.e?.ok?b.e.g:-1e12)-(a.e?.ok?a.e.g:-1e12)}[F.sort]),mx=Math.max(...l.map(r=>Math.abs(r.d)),1);
-  $('qlist').innerHTML=l.map(r=>{const c=cls(e(r)),g=r.a?'button':'div';return`<${g} class="sb strow"${r.a?` type="button" data-acc="${esc(r.a.id)}"`:''}><span class="t"><span class="wl">${r.a?logo(r.a):'<span class="lg" aria-hidden="true">−</span>'}<span>${esc(r.a?.name||'Zobowiązania razem')}</span></span><b class="${c}">${c?sg(r.d):'bez zmian'}${c&&r.v0>0?`<small>${pct(r.v1,r.v0).trim().replace(/[()]/g,'')}</small>`:''}</b></span><span class="track"><i style="width:${Math.abs(r.d)/mx*100}%;background:var(${c?'--'+c:'--line'})"></i></span><small>${r.late&&!r.n?`Pierwszy stan ${day(r.since)}: ${zl0(r.v1)}`:`Z ${zl0(r.v0)} na ${zl0(r.v1)}${r.late?`, od ${day(r.since)}`:''}${r.gone?', konto zamknięte':''}${c?avgM(r.d,r.n):''}`}.</small>${r.e?.ok?`<small>Wpłaty ${zl0(r.e.dep)}, zysk <b class="${cls(Math.round(r.e.g))}">${sg(r.e.g,zl0)}</b>${r.e.base>0?` (${sg(r.e.g/r.e.base*100,x=>n1.format(x)+'%')})`:''}.</small>`:''}</${g}>`}).join('')||'<p class="mut">Żadne konto nie pasuje do wybranych filtrów.</p>';
-  const late=R.filter(r=>r.late&&r.v0>0),iv=R.filter(r=>r.a&&INV.includes(r.a.cat)&&!r.gone),wi=iv.filter(r=>r.e.ok),no=iv.filter(r=>!r.e.ok&&!flowsOf(r.a).length),S3=k=>wi.reduce((t,r)=>t+r.e[k],0);
-  $('qg').hidden=!wi.length;$('qg').innerHTML=wi.length?three(S3('dep'),S3('g'),S3('base')):'';
-  $('qgt').textContent=wi.length?(no.length?`Bez kont, które nie mają wpisanych wpłat: ${no.map(r=>r.a.name).join(', ')}.`:''):iv.length?'Dotknij inwestycji na liście poniżej i wpisz wpłaty, a zobaczysz tu sam zysk.':'';
-  $('qnote').textContent=(wi.length?'Zysk to zmiana stanu minus wpisane wpłaty. Zwrot liczę od średnio zaangażowanych pieniędzy w tym okresie, nie w skali roku.':'Zmiana obejmuje wpłaty, wypłaty i zyski razem.')+(late.length?` W tym okresie doszły: ${late.map(r=>r.a.name).join(', ')}. Tutaj liczę je od pierwszego stanu, a w sumie na górze razem z kwotą początkową.`:'')+(cut1&&!(!F.bank&&(F.kind==='all'||F.kind==='debt'))?' W tym okresie kredyty i karty są zapisane tylko jako jedna suma, więc nie da się ich tu pokazać osobno'+(drop?' i nie ma ich w wyniku.':'.'):'');
+  const l=R.filter(r=>F.show==='all'||(F.show==='up'?e(r)>0:e(r)<0)).sort({best:(a,b)=>e(b)-e(a),worst:(a,b)=>e(a)-e(b),pct:(a,b)=>rel(b)-rel(a),val:(a,b)=>b.v1-a.v1}[F.sort]),mx=Math.max(...l.map(r=>Math.abs(r.d)),1);
+  $('qlist').innerHTML=l.map(r=>{const c=cls(e(r)),g=r.a?'button':'div';return`<${g} class="sb strow"${r.a?` type="button" data-acc="${esc(r.a.id)}"`:''}><span class="t"><span class="wl">${r.a?logo(r.a):'<span class="lg" aria-hidden="true">−</span>'}<span>${esc(r.a?.name||'Zobowiązania razem')}</span></span><b class="${c}">${c?sg(r.d):'bez zmian'}${c&&r.v0>0?`<small>${pct(r.v1,r.v0).trim().replace(/[()]/g,'')}</small>`:''}</b></span><span class="track"><i style="width:${Math.abs(r.d)/mx*100}%;background:var(${c?'--'+c:'--line'})"></i></span><small>${r.late&&!r.n?`Pierwszy stan ${day(r.since)}: ${zl0(r.v1)}`:`Z ${zl0(r.v0)} na ${zl0(r.v1)}${r.late?`, od ${day(r.since)}`:''}${r.gone?', konto zamknięte':''}${c?avgM(r.d,r.n):''}`}.</small></${g}>`}).join('')||'<p class="mut">Żadne konto nie pasuje do wybranych filtrów.</p>';
+  const late=R.filter(r=>r.late&&r.v0>0);
+  $('qnote').textContent='Zmiana obejmuje wpłaty, wypłaty i zyski razem, bo aplikacja nie wie, co z tego jest zarobkiem.'+(late.length?` W tym okresie doszły: ${late.map(r=>r.a.name).join(', ')}. Tutaj liczę je od pierwszego stanu, a w sumie na górze razem z kwotą początkową.`:'')+(cut1&&!(!F.bank&&(F.kind==='all'||F.kind==='debt'))?' W tym okresie kredyty i karty są zapisane tylko jako jedna suma, więc nie da się ich tu pokazać osobno'+(drop?' i nie ma ich w wyniku.':'.'):'');
 }
 $('qper').onclick=e=>{const k=e.target.dataset.k;if(k){F.p=k;stats()}};for(const[i,k]of[['qkind','kind'],['qbank','bank'],['qshow','show'],['qsort','sort'],['qa','a'],['qb','b']])$(i).onchange=e=>{if(k==='a'||k==='b'){F.a=$('qa').value;F.b=$('qb').value}else F[k]=e.target.value;stats()};
 $('qlist').onclick=$('yout').onclick=e=>{const i=e.target.closest('[data-acc]')?.dataset.acc;if(i)view(i)};
@@ -491,9 +485,7 @@ function yearly(){
   let out='',P=[];
   if(ok){P=[...snaps.filter(s=>s.date>=b.date&&s.date<e.date),e];$('yplot').hidden=false;chart($('yplot'),P.map(s=>({t:+D(s.date),v:net(s)})))}
   if(ok&&b.values&&e.values){const g=(s,k)=>{const o=sums(s);return k.reduce((t,c)=>t+(o[c]||0),0)};
-    const gains=()=>{const l=acc.filter(a=>INV.includes(a.cat)).map(a=>chg(P.filter(s=>s.values),a)).filter(r=>r&&!r.gone),w=l.filter(r=>r.e.ok),no=l.filter(r=>!flowsOf(r.a).length),S3=k=>w.reduce((t,r)=>t+r.e[k],0),p=t=>`<p class="mut" style="margin-top:12px">${t}</p>`;
-      return w.length?`<h3 style="margin-top:24px">Inwestycje: wpłaty i zysk</h3><div class="three" style="margin-top:10px;max-width:640px">${three(S3('dep'),S3('g'),S3('base'))}</div>`+(no.length?p(`Bez kont, które nie mają wpisanych wpłat: ${esc(no.map(r=>r.a.name).join(', '))}.`):''):p('Wpłaty i zyski są tu liczone razem. Wpisz wpłaty przy inwestycjach w zakładce Konta, a zobaczysz sam zysk.')};
-    out+=sec('Co się zmieniło w portfelu',ul([['Inwestycje i emerytura',['emerytura','obligacje','inwestycje']],['Konta i oszczędności',['gotowka']],['Nieruchomości',['nieruchomosci']],['Inne aktywa',['inne']]].map(([t,k])=>[t,g(b,k),g(e,k),1]).concat([['Zobowiązania',debt(b),debt(e),-1]]).filter(x=>x[1]||x[2]).map(([t,p,q,s])=>li(t,`z ${zl0(p)} na ${zl0(q)}`,sg(q-p,zl0),cls(Math.round(q-p)*s),pct(q,p).trim().replace(/[()]/g,''))))+gains())}
+    out+=sec('Co się zmieniło w portfelu',ul([['Inwestycje i emerytura',['emerytura','obligacje','inwestycje']],['Konta i oszczędności',['gotowka']],['Nieruchomości',['nieruchomosci']],['Inne aktywa',['inne']]].map(([t,k])=>[t,g(b,k),g(e,k),1]).concat([['Zobowiązania',debt(b),debt(e),-1]]).filter(x=>x[1]||x[2]).map(([t,p,q,s])=>li(t,`z ${zl0(p)} na ${zl0(q)}`,sg(q-p,zl0),cls(Math.round(q-p)*s),pct(q,p).trim().replace(/[()]/g,''))))+'<p class="mut" style="margin-top:12px">Wpłaty i zyski są tu liczone razem.</p>')}
   const X=TX.filter(x=>x.d.slice(0,4)===y),of=(l,c)=>-l.reduce((t,x)=>t+(x.cat===c?x.a:0),0);let dear=null;
   if(X.length){const inc=-of(X,'wplywy'),sp=sumOut(X),sv=of(X,'oszcz'),ds=X.map(x=>x.d).sort(),bm=group(X,x=>x.mo),mo=Object.keys(bm),pay=X.filter(x=>isOut(x)&&x.a<0);
     dear=mo.map(m=>[m,sumOut(bm[m])]).sort((a,b)=>b[1]-a[1]);
@@ -662,35 +654,12 @@ $('steps').onclick=e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(k){stO
 $('cmp').onchange=$('cmpto').onchange=()=>span(at('cmp'),at('cmpto'));$('cmpq').onclick=e=>{const k=e.target.dataset.k;if(k){cmpId=k;cmpTo=null;compare()}};
 $('apick').onclick=()=>$('afile').click();$('aclr').onclick=()=>{A.logo='';showLogo()};$('ainst').oninput=$('aname').oninput=showLogo;$('asame').onchange=e=>e.target.dataset.set=1;
 $('afile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('aerr').hidden=true;try{A.logo=await shrink(f);showLogo()}catch{fail($('aerr'),'Nie udało się otworzyć tego obrazka. Spróbuj z plikiem PNG lub JPG albo ze zrzutem ekranu.')}};
-// wpłaty i wypłaty przy inwestycji
-let fk='in',fUndo=null;
-function flowBox(a){
-  const E=states(),r=INV.includes(a.cat)&&E.length?chg(E,a):null;$('vf').hidden=!r;if(!r)return;
-  const l=flowsOf(a).map((x,i)=>({...x,i})).sort((p,q)=>p.d<q.d?1:-1),to=lastD(E.at(-1),a.id),e=r.e;
-  $('vfs').hidden=!e.ok;$('vfs').innerHTML=e.ok?three(e.dep,e.g,e.base):'';
-  $('vft').textContent=e.ok?`Od ${day(r.since)} do ${day(to)}.`:!l.length?'Wpisz wpłaty, a zobaczysz, ile ta inwestycja naprawdę zarobiła.':r.gone?'To konto jest zamknięte, więc nie liczę zysku.':'Zysk pojawi się po dodaniu kolejnego stanu tego konta.';
-  $('vfa').hidden=!$('vfw').hidden;$('vfx').hidden=!l.length;$('vfc').textContent=`Wpisane wpłaty i wypłaty (${l.length})`;
-  $('vfl').innerHTML=l.map(x=>`<li><span class="n">${day(x.d)}<small>${[x.v<0?'wypłata':'',x.d<=r.since?'nie później niż pierwszy stan, więc już w nim jest':x.d>to?'czeka na nowy stan konta':''].filter(Boolean).join(', ')}</small></span><span class="v">${zl(x.v)} <button type="button" class="txt" data-i="${x.i}" aria-label="Usuń wpłatę z ${day(x.d)}">Usuń</button></span></li>`).join('');
-}
-// kolejne miesiące tego samego dnia, najdalej do dziś
-const monthly=(d,to)=>{const[y,m,n]=d.split('-').map(Number),o=[];for(let i=0;i<600;i++){const x=iso(new Date(y,m-1+i,Math.min(n,new Date(y,m+i,0).getDate())));if(x>to)break;o.push(x)}return o};
-function flowForm(){press('vfk',[['in','Wpłata'],['out','Wypłata']],fk);const d=$('vfd').value,n=/^\d{4}-\d\d-\d\d$/.test(d)?monthly(d,iso(new Date())).length:0;$('vfrw').hidden=n<2;if(n<2)$('vfr').checked=false;$('vfrt').textContent=`Powtórz co miesiąc aż do dziś (${n} ${plural(n,'wpis','wpisy','wpisów')})`}
-async function putFlows(id,list,msg){const was=plain(flows[id]?.list||[]);await db.doc('flows/'+id).set({list});fUndo={id,was};$('vfm').firstElementChild.textContent=msg;$('vfm').hidden=false}
-$('vfa').onclick=()=>{const l=flowsOf(acc.find(a=>a.id===V)),z=[...l].sort((a,b)=>a.d<b.d?-1:1).at(-1);fk='in';$('vfv').value=z&&z.v>0?n2.format(z.v):'';$('vfd').value=$('vfd').max=iso(new Date());$('vfr').checked=false;$('vfe').hidden=$('vfm').hidden=true;$('vfw').hidden=false;$('vfa').hidden=true;flowForm();$('vfv').focus();$('vfv').select()};
-const shutFlow=()=>{$('vfw').hidden=true;$('vfa').hidden=false};$('vfn').onclick=shutFlow;
-$('vfk').onclick=e=>{const k=e.target.dataset.k;if(k){fk=k;flowForm()}};$('vfd').onchange=flowForm;
-$('vfs1').onclick=async()=>{const id=V,v=num($('vfv').value),d=$('vfd').value,now=iso(new Date());$('vfe').hidden=true;
-  if(!(v>0))return fail($('vfe'),'Wpisz kwotę większą od zera, np. 500,00.',$('vfv'));if(!/^\d{4}-\d\d-\d\d$/.test(d)||d>now||d<'1990')return fail($('vfe'),'Podaj datę, nie późniejszą niż dziś.',$('vfd'));
-  const old=flows[id]?.list||[],x=fk==='out'?-v:v,ds=$('vfr').checked?monthly(d,now).filter(t=>!old.some(o=>o.d===t&&o.v===x)):[d];if(!ds.length)return fail($('vfe'),'Te wpłaty są już wpisane.');
-  $('vfs1').disabled=true;try{await putFlows(id,[...plain(old),...ds.map(t=>({d:t,v:x}))],ds.length>1?`Dodano wpisy: ${ds.length}.`:fk==='out'?'Dodano wypłatę.':'Dodano wpłatę.');shutFlow()}catch(e){fail($('vfe'),why(e))}finally{$('vfs1').disabled=false}};
-$('vfl').onclick=async e=>{const i=e.target.dataset.i;if(i==null)return;try{await putFlows(V,plain(flows[V].list).filter((_,k)=>k!==+i),'Usunięto wpis.')}catch(x){toast(why(x))}};
-$('vfu').onclick=async()=>{const u=fUndo;fUndo=null;$('vfm').hidden=true;if(u)try{await(u.was.length?db.doc('flows/'+u.id).set({list:u.was}):db.doc('flows/'+u.id).delete())}catch(x){toast(why(x))}};
 // aktualizacja jednego konta
 $('vset').onclick=()=>{if(!snaps.at(-1)?.values){$('vd').close();return openSnap()}const v=serie(V).at(-1)?.v;$('vset').hidden=true;$('vup').hidden=false;$('verr').hidden=true;$('vnew').value=v==null?'':n2.format(v);$('vnew').focus();$('vnew').select()};
 $('vno').onclick=()=>{$('vup').hidden=true;$('vset').hidden=false};
 $('vsave').onclick=async()=>{const id=V,v=num($('vnew').value),was=live[id]&&{...live[id]};if(isNaN(v))return fail($('verr'),'Wpisz kwotę cyframi, np. 12 500,00.',$('vnew'));$('vsave').disabled=true;
   try{await db.doc('live/'+id).set({v,d:iso(new Date())});$('vd').close();toast('Zapisano: '+acc.find(a=>a.id===id).name,()=>was?db.doc('live/'+id).set(was):db.doc('live/'+id).delete())}catch(e){fail($('verr'),why(e))}finally{$('vsave').disabled=false}};
-$('vd').querySelector('form').onsubmit=e=>e.preventDefault();for(const[i,b]of[['vnew','vsave'],['vfv','vfs1']])$(i).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!$(b).disabled)$(b).onclick()}};
+$('vd').querySelector('form').onsubmit=e=>{e.preventDefault();if(!$('vup').hidden&&!$('vsave').disabled)$('vsave').onclick()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()}); // po północy data „dziś” ma się zmienić
 $('vedit').onclick=()=>{$('vd').close();openAcc(V)};
 for(const b of[$('plot'),$('vplot'),$('qplot'),$('yplot')]){b.addEventListener('pointermove',hover);b.addEventListener('pointerdown',hover);b.addEventListener('pointerleave',leave)}
@@ -771,7 +740,7 @@ const ios=/iPhone|iPad/.test(navigator.userAgent),inApp=navigator.standalone||ma
 if(ios&&!inApp&&!kept('mm-web'))$('hd').showModal();$('hno').onclick=()=>{keep('mm-web','1');$('hd').close()};
 
 /* kopia zapasowa */
-const COL=['accounts','snapshots','live','flows','txs','spend','notes'],plain=v=>JSON.parse(JSON.stringify(v));
+const COL=['accounts','snapshots','live','txs','spend','notes'],plain=v=>JSON.parse(JSON.stringify(v));
 async function readAll(){const o={};for(const c of COL){const q=await db.collection(c).get();if(q.metadata?.fromCache)throw Error('brak połączenia z bazą');o[c]=Object.fromEntries(q.docs.map(d=>[d.id,plain(d.data())]))}return o}
 const say=(t,err)=>{$('bmsg').textContent=t;$('bmsg').hidden=!t;$('bmsg').className=err?'err':''};
 const dataUrl=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
@@ -805,7 +774,6 @@ function parseBackup(j){
   for(const[k,v]of ent('accounts')){if(!v.name||!CAT[v.cat]){bad++;continue}o.accounts[k]={name:str(v.name,200),inst:str(v.inst,200),cat:v.cat,...(fin(v.order)?{order:v.order}:{}),...(v.hidden!=null?{hidden:!!v.hidden}:{}),...(/^data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+$/.test(v.logo)?{logo:v.logo}:{})}}
   for(const[k,v]of ent('snapshots')){if(!dt(k)||!(v.values||fin(v.net))){bad++;continue}o.snapshots[k]={date:k,...(v.values?{values:nums(v.values)}:{net:v.net}),...(fin(v.debt)?{debt:v.debt}:{})}}
   for(const[k,v]of ent('live'))if(fin(v.v)&&dt(v.d))o.live[k]={v:v.v,d:v.d};else bad++;
-  for(const[k,v]of ent('flows')){const l=(Array.isArray(v.list)?v.list:[]).filter(x=>dt(x?.d)&&fin(x.v)&&x.v).map(x=>({d:x.d,v:x.v}));if(l.length)o.flows[k]={list:l}}
   for(const[k,v]of ent('txs')){const tx=(Array.isArray(v.tx)?v.tx:[]).filter(x=>dt(x?.d)&&fin(x.a)).map(x=>({d:x.d,a:x.a,t:str(x.t,300),n:fin(x.n)?x.n:1,...(x.k?{k:str(x.k,80)}:{}),...(SC[x.c]?{c:x.c}:{})}));if(!tx.length){bad++;continue}o.txs[k]={month:str(v.month,7),acct:str(v.acct,120),name:str(v.name,200),tx}}
   const r=Object.entries(j.data.spend?.rules?.map||{}).filter(([,c])=>SC[c]);if(r.length)o.spend.rules={map:Object.fromEntries(r)};
   for(const[k,v]of ent('notes'))o.notes[k]={text:str(v.text,8000),photos:photosOf(v),updated:dt(v.updated)?v.updated:iso(new Date())};
@@ -854,7 +822,6 @@ const start=d=>{if(d?.k){pend=d;if(acc&&snaps)ready()}};hot?.ready?hot.ready(sta
   const docs=q=>q.docs.map(d=>({...d.data(),id:d.id}));
   db.collection('accounts').onSnapshot(q=>{acc=docs(q).sort((a,b)=>(a.order??99)-(b.order??99));if(snaps&&lock!==undefined)clearTimeout(slow);ready()},err);
   db.collection('live').onSnapshot(q=>{live=Object.fromEntries(docs(q).map(({id,...x})=>[id,x]));ready()},err);
-  db.collection('flows').onSnapshot(q=>{flows=Object.fromEntries(docs(q).map(x=>[x.id,{list:Array.isArray(x.list)?x.list:[]}]));ready()},err);
   db.collection('snapshots').onSnapshot(q=>{snaps=docs(q).filter(s=>/^\d{4}-\d\d-\d\d$/.test(s.date)).sort((a,b)=>a.date<b.date?-1:1);if(acc&&lock!==undefined)clearTimeout(slow);ready()},err);
   db.doc('settings/lock').onSnapshot(s=>{if(!s.exists&&s.metadata?.fromCache)return;const first=lock===undefined,d=s.exists?s.data():null;lock=d?.hash&&d?.salt?{hash:d.hash,salt:d.salt,...(d.face?{face:d.face}:{})}:null;if(acc&&snaps)clearTimeout(slow);if(first&&lock)lockNow();if(!lock&&locked)unlock();else ready()},err);
   db.doc('settings/ui').onSnapshot(s=>{if(s.exists){look(s.data());render()}},()=>{});
