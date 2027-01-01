@@ -161,12 +161,15 @@ function structure(){
   $('time').innerHTML=R.map(s=>{const o=sums(s),ks=keys.filter(k=>o[k]>0),T=ks.reduce((t,k)=>t+o[k],0)||1,w=whole(o,ks,T);return`<div><div class="t"><span>${day(s.date)}</span><b>${zl0(assets(s))}</b></div><div class="bar">${ks.map((k,i)=>`<i style="width:${o[k]/mx*100}%;background:var(${CAT[k][2]});color:var(${CAT[k][2].replace('c','t')},#0d0d0c)" title="${CAT[k][0]}: ${zl(o[k])}, ${w[i]}%">${o[k]/mx>=.1?w[i]+'%':''}</i>`).join('')}</div></div>`}).reverse().join('');
 }
 
+const byPos=(a,b)=>(a.pos??1e9)-(b.pos??1e9); // ręczna kolejność; konta bez niej na końcu
+let drag=null,sorting=false;
 function accounts(){
+  if(drag||sorting)return;$('asort').hidden=!acc.some(a=>a.pos!=null&&!a.hidden);
   const det=snaps.filter(s=>s.values),L=snaps.at(-1)?.values?nowSnap():det.at(-1),one=new Set(liveOn().map(e=>e[0])),val=a=>L?.values[a.id]||0;
   const row=a=>{const s=sign(a),v=L&&a.id in L.values,P=one.has(a.id)?det.at(-1):det.at(-2),d=v&&P&&a.id in P.values?L.values[a.id]-P.values[a.id]:null;
     return`<li><button class="acr ac" data-acc="${esc(a.id)}">${logo(a)}<span class="n">${esc(a.name)}<small>${esc(a.inst)}${notes?.[a.id]?NOTE:''}</small></span>${spark(serie(a.id))}<span class="v">${v?`<span${s<0&&L.values[a.id]>0?' class="owe"':''}>${zl(L.values[a.id])}</span>`:a.hidden?'':'brak stanu'}${d==null?'':`<small class="${cls(d*s)}">${d?sg(d):'bez zmian'}</small>`}</span></button></li>`};
   const grp=(t,l,sum,owe)=>`<div><div class="grp${owe?' owe':''}"><span>${t}</span><span>${sum?zl(l.reduce((x,a)=>x+val(a),0)):''}</span></div><ul class="list">${l.map(row).join('')||'<li class="mut">Brak</li>'}</ul></div>`;
-  const on=sn=>acc.filter(a=>!a.hidden&&sign(a)===sn).sort((a,b)=>val(b)-val(a)),hid=acc.filter(a=>a.hidden);
+  const on=sn=>acc.filter(a=>!a.hidden&&sign(a)===sn).sort((a,b)=>byPos(a,b)||val(b)-val(a)),hid=acc.filter(a=>a.hidden);
   $('accs').innerHTML=grp('Aktywa',on(1),1)+grp('Zobowiązania',on(-1),1,1)+(hid.length?grp('Zamknięte',hid,0):'');
 }
 function history(){
@@ -178,7 +181,7 @@ function openSnap(id,draft){
   const s=snaps.find(x=>x.id===id),last=snaps.at(-1)?.values?nowSnap():snaps.filter(x=>x.values).at(-1),M=byId();
   S={id:s?s.id:null,had:s?s.values||{}:last?.values||{},mode:draft?.mode||(s&&!s.values?'sum':'acc')};
   $('sh').textContent=s?'Popraw stan':'Nowy stan kont';$('sdate').max=iso(new Date());$('sdate').value=draft?.date||(s?s.date:iso(new Date()));
-  const base=s?s.values||{}:last?.values||{},list=acc.filter(a=>!a.hidden||(s?.values&&a.id in s.values)).filter(a=>s?.debt==null||sign(a)>0||a.id in s.values).sort((a,b)=>sign(b)-sign(a)||(a.order??99)-(b.order??99));
+  const base=s?s.values||{}:last?.values||{},list=acc.filter(a=>!a.hidden||(s?.values&&a.id in s.values)).filter(a=>s?.debt==null||sign(a)>0||a.id in s.values).sort((a,b)=>sign(b)-sign(a)||byPos(a,b)||(a.order??99)-(b.order??99));
   $('srows').innerHTML=list.map(a=>`<label for="v-${esc(a.id)}" class="wl">${logo(a)}<span>${esc(a.name)}<small>${esc(a.inst)}${sign(a)<0?' (dług)':''}</small></span></label><input id="v-${esc(a.id)}" data-v="${esc(a.id)}" inputmode="decimal" autocomplete="off" value="${a.id in base?n2.format(base[a.id]):''}" placeholder="0,00">`).join('')+(s?.debt!=null?`<label for="v-debt">Zobowiązania razem<small>bez podziału na kredyty i kartę</small></label><input id="v-debt" data-v="*" inputmode="decimal" autocomplete="off" value="${n2.format(s.debt)}">`:'')||'<p class="mut" style="grid-column:1/-1">Nie masz jeszcze kont. Dodaj je w sekcji Konta albo wpisz samą sumę.</p>';
   $('snet').value=s&&!s.values?n2.format(net(s)):'';
   if(draft){for(const i of $('srows').querySelectorAll('input'))if(i.dataset.v in draft.vals)i.value=draft.vals[i.dataset.v];$('snet').value=draft.net}
@@ -645,7 +648,22 @@ $('sf').onsubmit=saveSnap;$('sf').oninput=total;$('sdel').onclick=delSnap;$('af'
 $('srows').addEventListener('focusin',e=>e.target.select?.());
 $('gear').addEventListener('click',e=>{e.preventDefault();location.hash='#ustawienia'});
 $('ahide').onclick=async()=>{const a=acc.find(x=>x.id===A.id);try{await db.doc('accounts/'+a.id).update({hidden:!a.hidden});$('ad').close()}catch(e){fail($('aerr'),why(e))}};
-$('accs').onclick=e=>{const i=e.target.closest('[data-acc]')?.dataset.acc;if(i)view(i)};$('hist').onclick=e=>{const i=e.target.dataset.snap;if(i)openSnap(i)};
+// zmiana kolejności: przytrzymanie, potem przesuwanie. Ruszają się sąsiedzi, a nie trzymany wiersz, bo iPhone gubi dotyk przenoszonego elementu.
+let hold=null,noClick=0;
+const posSave=async P=>{sorting=true;try{for(const[id,p]of P)if((acc.find(a=>a.id===id)?.pos??null)!==p)await db.doc('accounts/'+id).update({pos:p})}catch(e){toast(why(e))}finally{sorting=false;render()}};
+function dragMove(){const d=drag,li=d.li,y=d.y+scrollY;li.style.transform='';
+  for(;;){const n=li.nextElementSibling,p=li.previousElementSibling,t=y-d.grab,top=li.getBoundingClientRect().top+scrollY;
+    if(n&&t>top+n.offsetHeight/2)li.before(n);else if(p&&t<top-p.offsetHeight/2)li.after(p);else{li.style.transform=`translateY(${t-top}px)`;return}}}
+function dragTick(){if(!drag)return;const lo=90,hi=innerHeight-120,v=drag.y<lo?(drag.y-lo)/6:drag.y>hi?(drag.y-hi)/6:0;if(v){scrollBy(0,Math.max(-14,Math.min(14,v)));dragMove()}requestAnimationFrame(dragTick)}
+function dragEnd(ok){clearTimeout(hold?.t);hold=null;const d=drag;if(!d)return;drag=null;noClick=Date.now();d.li.classList.remove('drag');d.li.style.transform='';
+  const ids=[...d.ul.querySelectorAll('[data-acc]')].map(b=>b.dataset.acc);if(ok&&ids.join()!==d.was)posSave(ids.map((id,i)=>[id,i]));else accounts()}
+$('accs').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-acc]'),li=b?.parentElement;if(!b||e.button||drag||sorting||acc.find(a=>a.id===b.dataset.acc)?.hidden||li.parentElement.children.length<2)return;
+  clearTimeout(hold?.t);hold={x:e.clientX,y:e.clientY,id:e.pointerId,t:setTimeout(()=>{const ul=li.parentElement;if(!li.isConnected)return;drag={li,ul,id:hold.id,y:hold.y,grab:hold.y-li.getBoundingClientRect().top,was:[...ul.querySelectorAll('[data-acc]')].map(x=>x.dataset.acc).join()};li.classList.add('drag');navigator.vibrate?.(10);dragTick()},450)}});
+addEventListener('pointermove',e=>{if(drag){if(e.pointerId===drag.id){drag.y=e.clientY;dragMove()}}else if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>9){clearTimeout(hold.t);hold=null}});
+addEventListener('pointerup',()=>dragEnd(true));addEventListener('pointercancel',()=>dragEnd(false));
+$('accs').addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});$('accs').addEventListener('contextmenu',e=>{if(drag||hold)e.preventDefault()});$('accs').addEventListener('dragstart',e=>e.preventDefault());
+$('asort').onclick=()=>posSave(acc.map(a=>[a.id,null]));
+$('accs').onclick=e=>{if(drag||Date.now()-noClick<350)return;const i=e.target.closest('[data-acc]')?.dataset.acc;if(i)view(i)};$('hist').onclick=e=>{const i=e.target.dataset.snap;if(i)openSnap(i)};
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
 // odwrotna kolejność dat zamienia się miejscami
 const span=(a,b)=>{if(a>b)[a,b]=[b,a];if(a===b)b<snaps.length-1?b++:a--;cmpId=snaps[a].id;cmpTo=b===snaps.length-1?null:snaps[b].id;compare()},at=i=>snaps.findIndex(s=>s.id===$(i).value);
@@ -771,7 +789,7 @@ function parseBackup(j){
   if(j?.app!=='moj-majatek'||!j.data)throw Error('To nie jest kopia zapasowa z tej aplikacji.');if(j.format!==1)throw Error('Ta kopia pochodzi z nowszej wersji aplikacji.');
   const o=Object.fromEntries(COL.map(c=>[c,{}])),ent=c=>Object.entries(j.data[c]||{}).filter(([k,v])=>/^[\w-]{1,120}$/.test(k)&&k!=='__proto__'&&v&&typeof v==='object'),str=(v,n)=>String(v??'').slice(0,n),fin=v=>typeof v==='number'&&isFinite(v),dt=s=>/^\d{4}-\d\d-\d\d$/.test(s),nums=v=>Object.fromEntries(Object.entries(v||{}).filter(([k,x])=>/^[\w-]{1,120}$/.test(k)&&fin(x)));
   let bad=0;
-  for(const[k,v]of ent('accounts')){if(!v.name||!CAT[v.cat]){bad++;continue}o.accounts[k]={name:str(v.name,200),inst:str(v.inst,200),cat:v.cat,...(fin(v.order)?{order:v.order}:{}),...(v.hidden!=null?{hidden:!!v.hidden}:{}),...(/^data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+$/.test(v.logo)?{logo:v.logo}:{})}}
+  for(const[k,v]of ent('accounts')){if(!v.name||!CAT[v.cat]){bad++;continue}o.accounts[k]={name:str(v.name,200),inst:str(v.inst,200),cat:v.cat,...(fin(v.order)?{order:v.order}:{}),...(fin(v.pos)?{pos:v.pos}:{}),...(v.hidden!=null?{hidden:!!v.hidden}:{}),...(/^data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+$/.test(v.logo)?{logo:v.logo}:{})}}
   for(const[k,v]of ent('snapshots')){if(!dt(k)||!(v.values||fin(v.net))){bad++;continue}o.snapshots[k]={date:k,...(v.values?{values:nums(v.values)}:{net:v.net}),...(fin(v.debt)?{debt:v.debt}:{})}}
   for(const[k,v]of ent('live'))if(fin(v.v)&&dt(v.d))o.live[k]={v:v.v,d:v.d};else bad++;
   for(const[k,v]of ent('txs')){const tx=(Array.isArray(v.tx)?v.tx:[]).filter(x=>dt(x?.d)&&fin(x.a)).map(x=>({d:x.d,a:x.a,t:str(x.t,300),n:fin(x.n)?x.n:1,...(x.k?{k:str(x.k,80)}:{}),...(SC[x.c]?{c:x.c}:{})}));if(!tx.length){bad++;continue}o.txs[k]={month:str(v.month,7),acct:str(v.acct,120),name:str(v.name,200),tx}}

@@ -121,3 +121,5 @@ html.cover body{visibility:hidden}
 .qg{gap:12px;max-width:640px;margin-top:14px}
 .strow .t{align-items:center}.strow .wl{gap:10px}.strow .wl>span:last-child{font-weight:600;overflow-wrap:anywhere;line-height:1.25}.strow .t b{text-align:right}.strow .t b small{font-weight:500;color:inherit;margin:0}
 .yl{max-width:640px}.yl li{grid-template-columns:minmax(0,1fr) auto}
+#accs [data-acc]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#accs [data-acc] img{pointer-events:none}
+#accs li.drag{position:relative;z-index:2;background:var(--soft);border-radius:10px;border-color:transparent;box-shadow:0 0 0 8px var(--soft),0 10px 28px 6px #0007}#accs li.drag .acr{cursor:grabbing;text-decoration:none}
